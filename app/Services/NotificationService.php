@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\NotificationModel;
+use Config\Database;
+
+class NotificationService
+{
+    protected NotificationModel $notificationModel;
+
+    public function __construct()
+    {
+        $this->notificationModel = new NotificationModel();
+    }
+
+    /**
+     * Kirim notifikasi undangan rapat ke seluruh partisipan
+     */
+    public function notifyMeetingInvite(int $bookingId, array $participantUserIds, array $bookingData): int
+    {
+        if (empty($participantUserIds)) {
+            return 0;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $title = 'Undangan Rapat: ' . ($bookingData['title'] ?? 'Rapat Baru');
+        $message = sprintf(
+            'Anda diundang ke rapat "%s" pada %s jam %s di %s.',
+            $bookingData['title'] ?? 'Rapat',
+            $bookingData['meeting_date'] ?? date('Y-m-d'),
+            substr($bookingData['start_time'] ?? '00:00', 0, 5),
+            $bookingData['room_name'] ?? 'Ruang Rapat'
+        );
+
+        $metadata = json_encode([
+            'meeting_title' => $bookingData['title'] ?? 'Rapat',
+            'room_name'     => $bookingData['room_name'] ?? 'Ruang Rapat',
+            'meeting_date'  => $bookingData['meeting_date'] ?? date('Y-m-d'),
+            'start_time'    => substr($bookingData['start_time'] ?? '00:00', 0, 5),
+            'end_time'      => substr($bookingData['end_time'] ?? '00:00', 0, 5),
+        ], JSON_UNESCAPED_UNICODE);
+
+        $actionUrl = '/dashboard?booking_id=' . $bookingId;
+
+        $rows = [];
+        // Pastikan tidak ada ID duplikat
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'meeting_invite',
+                'title'        => $title,
+                'message'      => $message,
+                'reference_id' => $bookingId,
+                'action_url'   => $actionUrl,
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Kirim notifikasi pembatalan rapat ke partisipan
+     */
+    public function notifyMeetingCancelled(int $bookingId, array $participantUserIds, string $title, ?string $reason = null): int
+    {
+        if (empty($participantUserIds)) {
+            return 0;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $notifTitle = 'Rapat Dibatalkan: ' . $title;
+        $message = 'Rapat "' . $title . '" telah dibatalkan.';
+        if (!empty($reason)) {
+            $message .= ' Alasan: ' . $reason;
+        }
+
+        $metadata = json_encode([
+            'meeting_title' => $title,
+            'reason'        => $reason,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $rows = [];
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'meeting_cancelled',
+                'title'        => $notifTitle,
+                'message'      => $message,
+                'reference_id' => $bookingId,
+                'action_url'   => '/dashboard',
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Kirim notifikasi penugasan tugas rapat (Task Assignment)
+     */
+    public function notifyTaskAssigned(int $taskId, int $assignedToUserId, string $taskTitle, ?string $dueDate, string $meetingTitle, int $bookingId): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        $title = 'Tugas Baru: ' . $taskTitle;
+        $dueStr = !empty($dueDate) ? ' (Tenggat: ' . $dueDate . ')' : '';
+        $message = sprintf('Anda ditugaskan: "%s"%s dari rapat "%s".', $taskTitle, $dueStr, $meetingTitle);
+
+        $metadata = json_encode([
+            'task_title'    => $taskTitle,
+            'due_date'      => $dueDate,
+            'meeting_title' => $meetingTitle,
+            'booking_id'    => $bookingId,
+            'task_id'       => $taskId,
+        ], JSON_UNESCAPED_UNICODE);
+
+        return (bool) $this->notificationModel->insert([
+            'user_id'      => $assignedToUserId,
+            'type'         => 'task_assigned',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $taskId,
+            'action_url'   => '/inbox',
+            'metadata'     => $metadata,
+            'is_read'      => false,
+            'created_at'   => $now,
+            'updated_at'   => $now,
+        ]);
+    }
+
+    /**
+     * Kirim notifikasi penerbitan notulensi rapat ke seluruh partisipan
+     */
+    public function notifyNotulensiPublished(int $bookingId, array $participantUserIds, string $meetingTitle): int
+    {
+        if (empty($participantUserIds)) {
+            return 0;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $title = 'Notulensi Diterbitkan: ' . $meetingTitle;
+        $message = 'Hasil dan notulensi untuk rapat "' . $meetingTitle . '" telah resmi diterbitkan.';
+
+        $metadata = json_encode([
+            'meeting_title' => $meetingTitle,
+            'booking_id'    => $bookingId,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $actionUrl = '/dashboard?booking_id=' . $bookingId;
+
+        $rows = [];
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'notulensi_published',
+                'title'        => $title,
+                'message'      => $message,
+                'reference_id' => $bookingId,
+                'action_url'   => $actionUrl,
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Hitung total unread
+     */
+    public function getUnreadCount(int $userId): int
+    {
+        return $this->notificationModel->getUnreadCount($userId);
+    }
+
+    /**
+     * Ambil 5 notifikasi terbaru
+     */
+    public function getLatest(int $userId, int $limit = 5): array
+    {
+        return $this->notificationModel->getLatest($userId, $limit);
+    }
+
+    /**
+     * Ambil semua notifikasi untuk halaman inbox
+     */
+    public function getAll(int $userId, ?string $filter = null, int $limit = 30, int $offset = 0): array
+    {
+        return $this->notificationModel->getUserNotifications($userId, $filter, $limit, $offset);
+    }
+
+    /**
+     * Tandai satu notifikasi sebagai dibaca
+     */
+    public function markAsRead(int $notificationId, int $userId): bool
+    {
+        return $this->notificationModel
+            ->where('id', $notificationId)
+            ->where('user_id', $userId)
+            ->set([
+                'is_read' => true,
+                'read_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')
+            ])
+            ->update();
+    }
+
+    /**
+     * Tandai semua notifikasi pengguna sebagai dibaca
+     */
+    public function markAllAsRead(int $userId): bool
+    {
+        return $this->notificationModel
+            ->where('user_id', $userId)
+            ->where('is_read', false)
+            ->set([
+                'is_read' => true,
+                'read_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')
+            ])
+            ->update();
+    }
+
+    /**
+     * Hapus manual sebuah notifikasi
+     */
+    public function deleteNotification(int $notificationId, int $userId): bool
+    {
+        return $this->notificationModel
+            ->where('id', $notificationId)
+            ->where('user_id', $userId)
+            ->delete();
+    }
+
+    /**
+     * Pembersihan otomatis (Purge) notifikasi yang sudah dibaca dan usianya lebih dari N hari (default: 30 hari)
+     */
+    public function purgeExpiredNotifications(int $days = 30): int
+    {
+        $db = Database::connect();
+        $cutoffDate = date('Y-m-d H:i:s', strtotime("-{$days} days"));
+
+        $builder = $db->table('user_notifications')
+            ->where('is_read', true)
+            ->where('created_at <', $cutoffDate);
+
+        $builder->delete();
+        return (int) $db->affectedRows();
+    }
+}
