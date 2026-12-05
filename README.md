@@ -1,56 +1,82 @@
 # E-Meeting Enterprise Portal
 
-A full-stack internal **Meeting Room Reservation, Kiosk Display, and Action Item Tracking** web application built with **CodeIgniter 4**, **Microsoft SQL Server (SQLSRV)**, **Bootstrap 5**, and a **REST API v1** for mobile clients.
+An internal multi-branch meeting room reservation and action-item tracking system built with PHP 8.2, CodeIgniter 4, and Microsoft SQL Server.
 
-## Key Features
+## The Problem
 
-- **Real-Time Room Calendar & Availability:** Interactive FullCalendar schedule, live room status strip per branch, and collision-free booking protected by SQL Server transaction mutex (`sp_getapplock`).
-- **Action Items & Meeting Minutes (Notulensi):** Track meeting outcomes, assign tasks to participants, finish meetings early to free rooms immediately, and print thermal 80mm door passes.
-- **Digital Door Kiosk Display (`/display`):** Dedicated full-screen tablet signage mode showing live room occupancy and upcoming schedule without requiring login.
-- **Role-Based Access Control (RBAC):** Fine-grained per-menu permissions (`create`, `read`, `update`, `delete`, `print`) across `superadmin`, `admin_ga`, and `employee` roles.
-- **Security Hardening:** Multi-layer login & booking rate limiting (anti-brute-force without locking out legitimate users), SVG upload XSS filtering, `.htaccess` script execution blocking on uploads, and global `secureheaders`.
-- **Dynamic Branding & Bilingual UI (ID / EN):** Upload company logo, application logo, and favicon from System Settings with cached asset versioning.
-- **REST API v1 (`/api/v1/*`):** Token-authenticated JSON endpoints (`Bearer` token) for mobile apps.
+In multi-branch offices, managing shared meeting rooms through group chats or spreadsheets creates three recurring operational bottlenecks:
+
+1. **Double-booked rooms:** Two teams reserve the same room and time slot simultaneously without a database-level lock.
+2. **Ghost bookings and idle rooms:** Meetings end 30 minutes early, yet the room stays locked on the calendar while other teams wait.
+3. **Lost follow-ups:** Meeting minutes (*notulensi*) sit in scattered documents with no link between a meeting, its attendees, and who owns each follow-up task.
+
+## Solution & Architecture
+
+E-Meeting centralizes room scheduling, post-meeting minutes, and task ownership in a single web portal backed by a 16-table SQL Server schema:
+
+- **Concurrency-safe room booking (`sp_getapplock`):** Reservation writes acquire a SQL Server transaction-scoped application mutex before validating time-slot overlaps, preventing race-condition double-bookings under concurrent requests.
+- **Live branch availability & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers can trigger early checkout (`finish-early`) to release the room back to the pool immediately.
+- **Meeting minutes & action-item tracking:** Organizers record meeting minutes directly on the booking and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates and completion tracking, plus in-app inbox notifications.
+- **Database-driven RBAC & multi-branch master data:** Per-role, per-menu permission matrix (`create`, `read`, `update`, `delete`, `print`) across `superadmin`, `admin_ga`, and `employee` roles, scoped across branches, divisions, job positions, rooms, and room facilities.
+- **Bilingual UI (EN / ID):** Runtime language switching backed by a database translation table (`app_translations`).
+- **Application security controls:** Rate limiting on login and booking endpoints, SVG upload XSS sanitization, script execution blocking in upload directories, and HTTP security headers.
 
 ## Tech Stack
 
-- **Backend:** PHP 8.2+ / CodeIgniter 4
-- **Database:** Microsoft SQL Server 2019/2022/2025 (`sqlsrv` / `pdo_sqlsrv`)
-- **Frontend:** Bootstrap 5, Tabler Icons, FullCalendar 6, DataTables, SweetAlert2
+- **Backend:** PHP 8.2+, CodeIgniter 4.7
+- **Database:** Microsoft SQL Server 2019 / 2022 / 2025 (`sqlsrv` / `pdo_sqlsrv`, T-SQL)
+- **Frontend:** Bootstrap 5, FullCalendar 6, DataTables, SweetAlert2, Tabler Icons
+- **Testing:** PHPUnit 10
 
-## Quick Setup (Local / Demo)
+## Running Locally
 
-1. **Clone & install dependencies**
+### Prerequisites
+- PHP 8.2 or newer with `sqlsrv` / `pdo_sqlsrv`, `intl`, and `mbstring` extensions enabled
+- Composer
+- Microsoft SQL Server (2019 or newer) listening on port `1433`
+
+### Setup Steps
+
+1. **Clone the repository and install PHP dependencies**
    ```bash
+   git clone https://github.com/MrAlligator/emeetingapps.git
+   cd emeetingapps
    composer install
    ```
 
-2. **Database setup (SQL Server)**
-   - Run `database/migrations_sqlserver/01_schema_sqlserver.sql` to create the empty `emeeting_db` schema (16 tables).
-   - Run `database/migrations_sqlserver/02_seed_demo.sql` to populate structural roles, menus, RBAC matrix, i18n translations, and demo accounts.
+2. **Initialize the SQL Server database**
+   Execute the two SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
+   - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
+   - `02_seed_demo.sql`: seeds roles, dynamic menus, RBAC permissions, EN/ID translations, sample rooms, and demo accounts.
 
-3. **Environment configuration**
+3. **Configure environment variables**
    ```bash
    cp .env.example .env
    ```
-   Update `.env` with your SQL Server credentials and `CI_ENVIRONMENT = development` for local testing (keep `production` when deployed).
+   Open `.env` and fill in your SQL Server credentials (`database.default.username` and `database.default.password`). Set `CI_ENVIRONMENT = development` for local debugging.
 
-4. **Serve the application**
-   Point your web server DocumentRoot to `public/` or run:
+4. **Start the local server**
+   Point your web server (`Apache` / `Nginx` / `Laragon`) document root to `public/`, or run the built-in CodeIgniter server:
    ```bash
    php spark serve
    ```
+   Then open `http://localhost:8080` in your browser.
 
-## Demo Accounts (from `02_seed_demo.sql`)
+### Demo Accounts
+
+Seeded by `02_seed_demo.sql`:
 
 | Role | Username | Email | Password |
 | :--- | :--- | :--- | :--- |
 | Superadmin | `admin` | `admin@demo.local` | `admin123` |
 | Employee | `employee` | `employee@demo.local` | `demo123` |
 
-## Portfolio Edition Note (Open-Core)
+## Open-Core Repository Scope
 
-Core architecture, security guards, calendar scheduling (`sp_getapplock` mutex), meeting minutes, action items, inbox notifications, and RBAC master management are **fully open and runnable** in this public repository.
+All core portal workflows (authentication, `sp_getapplock` room scheduling, early room release, meeting minutes, participant action items, inbox notifications, and RBAC master-data administration) are complete and runnable in this repository.
 
-Commercial / on-premise add-on modules (`app/Enterprise/` — **Digital Door Kiosk Display**, **Thermal 80mm QR Door Pass**, **White-Label Branding Saver**, and **Mobile REST API v1 handlers**) are excluded from the public repository and display a *Portfolio Demo Edition* notice when invoked.
+Four commercial on-premise add-on handlers under `app/Enterprise/` (Digital Door Kiosk Display `/display`, Thermal 80mm QR Door Pass, White-Label Branding Saver, and Mobile REST API v1 handlers `/api/v1/*`) are omitted from this public edition and return a *Portfolio Demo Edition* notice when called.
 
+## License
+
+Released under the [MIT License](LICENSE).
