@@ -7,6 +7,7 @@ use App\Models\UserModel;
 use App\Models\DivisionModel;
 use App\Models\PositionModel;
 use App\Models\BranchModel;
+use App\Models\RolesModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class UserController extends BaseController
@@ -15,6 +16,7 @@ class UserController extends BaseController
     protected DivisionModel $divisionModel;
     protected PositionModel $positionModel;
     protected BranchModel $branchModel;
+    protected RolesModel $rolesModel;
 
     public function __construct()
     {
@@ -22,6 +24,7 @@ class UserController extends BaseController
         $this->divisionModel = new DivisionModel();
         $this->positionModel = new PositionModel();
         $this->branchModel   = new BranchModel();
+        $this->rolesModel    = new RolesModel();
     }
 
     /**
@@ -37,6 +40,7 @@ class UserController extends BaseController
             'departments'  => $this->divisionModel->getAllDepartments(true),
             'positions'    => $this->positionModel->getAllPositions(true),
             'branches'     => $this->branchModel->getAllBranches(true),
+            'roles'        => $this->rolesModel->getAllRoles(true),
             'page_title'   => t('users_title', 'Manajemen Pengguna & Akun'),
             'current_user' => $this->currentUser,
         ];
@@ -79,7 +83,9 @@ class UserController extends BaseController
         $action = empty($id) ? 'create' : 'update';
 
         if (!can_access_action($action, 'master/user')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk ' . ($action === 'create' ? 'menambah' : 'mengubah') . ' pengguna.');
+            $actText = ($action === 'create' ? t('create') : t('update'));
+            $actNote = str_replace('___', $actText, t('error_403_note_2'));
+            return $this->show403($actNote);
         }
 
         $username     = strtolower(trim((string) $this->request->getPost('username')));
@@ -91,25 +97,25 @@ class UserController extends BaseController
         $branchId     = $this->request->getPost('branch_id') ? (int) $this->request->getPost('branch_id') : null;
         $employeeId   = trim((string) $this->request->getPost('employee_id'));
         $phone        = trim((string) $this->request->getPost('phone'));
-        $role         = trim((string) $this->request->getPost('role'));
+        $role         = (int) $this->request->getPost('role');
         $isActive     = (bool) $this->request->getPost('is_active');
 
         if (empty($username) || empty($email) || empty($fullName)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Username, email, dan nama lengkap wajib diisi.',
+                'message' => t('alert_required_user'),
             ]);
         }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Format email tidak valid.',
+                'message' => t('not_valid_email'),
             ]);
         }
 
-        if (!in_array($role, ['superadmin', 'admin_ga', 'employee'], true)) {
-            $role = 'employee';
+        if (!in_array($role, [1, 2, 3], true)) {
+            $role = 2;
         }
 
         $currentUserId = (int) ($this->currentUser['id'] ?? session('user_id'));
@@ -119,13 +125,13 @@ class UserController extends BaseController
             if (!$isActive) {
                 return $this->response->setStatusCode(400)->setJSON([
                     'status'  => 'error',
-                    'message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.',
+                    'message' => t('deactive_own_user'),
                 ]);
             }
-            if ($role !== 'superadmin') {
+            if ($role !== 1) {
                 return $this->response->setStatusCode(400)->setJSON([
                     'status'  => 'error',
-                    'message' => 'Anda tidak dapat menurunkan hak akses Superadmin pada akun Anda sendiri.',
+                    'message' => t('downgrade_own_user'),
                 ]);
             }
         }
@@ -133,14 +139,14 @@ class UserController extends BaseController
         if ($this->userModel->isUsernameExists($username, $id ? (int) $id : null)) {
             return $this->response->setStatusCode(409)->setJSON([
                 'status'  => 'error',
-                'message' => "Username '{$username}' sudah digunakan oleh akun lain.",
+                'message' => "Username '{$username}': " . t('alert_user_1'),
             ]);
         }
 
         if ($this->userModel->isEmailExists($email, $id ? (int) $id : null)) {
             return $this->response->setStatusCode(409)->setJSON([
                 'status'  => 'error',
-                'message' => "Alamat email '{$email}' sudah terdaftar.",
+                'message' => "Email '{$email}': " . t('alert_user_2'),
             ]);
         }
 
@@ -161,7 +167,7 @@ class UserController extends BaseController
             if (empty($password) || strlen($password) < 6) {
                 return $this->response->setStatusCode(400)->setJSON([
                     'status'  => 'error',
-                    'message' => 'Password baru minimal 6 karakter.',
+                    'message' => t('alert_must_newpw'),
                 ]);
             }
             $data['password_hash'] = password_hash($password, PASSWORD_BCRYPT);
@@ -170,7 +176,7 @@ class UserController extends BaseController
                 if (strlen($password) < 6) {
                     return $this->response->setStatusCode(400)->setJSON([
                         'status'  => 'error',
-                        'message' => 'Password minimal 6 karakter.',
+                        'message' => t('alert_must_newpw'),
                     ]);
                 }
                 $data['password_hash'] = password_hash($password, PASSWORD_BCRYPT);
@@ -182,13 +188,13 @@ class UserController extends BaseController
         if ($savedId) {
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 'success',
-                'message' => $id ? 'Data pengguna berhasil diperbarui.' : 'Pengguna baru berhasil ditambahkan.',
+                'message' => $id ? t('alert_user_4') : t('alert_user_3'),
             ]);
         }
 
         return $this->response->setStatusCode(500)->setJSON([
             'status'  => 'error',
-            'message' => 'Gagal menyimpan data pengguna.',
+            'message' => t('failed_save'),
         ]);
     }
 
@@ -200,12 +206,12 @@ class UserController extends BaseController
         if (strtolower($this->request->getMethod()) !== 'post') {
             return $this->response->setStatusCode(405)->setJSON([
                 'status'  => 'error',
-                'message' => 'Metode request tidak diizinkan.',
+                'message' => t('request_method_alert'),
             ]);
         }
 
         if (!can_access_action('update', 'master/user')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mengubah status akun pengguna.');
+            return $this->show403(t('error_403_note_3'));
         }
 
         $id = (int) $id;
@@ -214,7 +220,7 @@ class UserController extends BaseController
         if ($id === $currentUserId) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.',
+                'message' => t('deactive_own_user'),
             ]);
         }
 
@@ -222,13 +228,13 @@ class UserController extends BaseController
         if ($res) {
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 'success',
-                'message' => 'Status akun pengguna berhasil diubah.',
+                'message' => t('alert_user_4'),
             ]);
         }
 
         return $this->response->setStatusCode(400)->setJSON([
             'status'  => 'error',
-            'message' => 'Gagal mengubah status akun pengguna.',
+            'message' => t('status_fail'),
         ]);
     }
 
@@ -240,12 +246,12 @@ class UserController extends BaseController
         if (strtolower($this->request->getMethod()) !== 'post') {
             return $this->response->setStatusCode(405)->setJSON([
                 'status'  => 'error',
-                'message' => 'Metode request tidak diizinkan.',
+                'message' => t('request_method_alert'),
             ]);
         }
 
         if (!can_access_action('update', 'master/user')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mereset password pengguna.');
+            return $this->show403(t('error_403_note_4'));
         }
 
         $id          = (int) $this->request->getPost('id');
@@ -254,7 +260,7 @@ class UserController extends BaseController
         if (empty($id) || empty($newPassword) || strlen($newPassword) < 6) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Password baru minimal 6 karakter.',
+                'message' => t('alert_must_newpw'),
             ]);
         }
 
@@ -262,13 +268,13 @@ class UserController extends BaseController
         if ($res) {
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 'success',
-                'message' => 'Password berhasil direset.',
+                'message' => t('password_reset_succes'),
             ]);
         }
 
         return $this->response->setStatusCode(500)->setJSON([
             'status'  => 'error',
-            'message' => 'Gagal mereset password pengguna.',
+            'message' => t('password_reset_failed'),
         ]);
     }
 }

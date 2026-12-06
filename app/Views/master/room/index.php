@@ -467,7 +467,7 @@
                         }
                         let html = '<div class="d-flex flex-wrap gap-1">';
                         facs.forEach(f => {
-                            let qty = f.quantity > 1 ? ` (${f.quantity})` : '';
+                            let qty = parseInt(f.quantity, 10) > 1 ? ` (${parseInt(f.quantity, 10)})` : '';
                             html += `<span class="badge bg-light text-secondary border" style="font-size: 0.75rem;">${escapeHtml(f.facility_name)}${qty}</span>`;
                         });
                         html += '</div>';
@@ -511,7 +511,7 @@
                                 <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="<?= t('btn_edit', 'Edit') ?>" onclick="openEditModalById(${row.id})">
                                     <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
                                 </button>
-                                <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleRoomStatusAjax(${row.id}, '${escapeHtml(row.name)}', ${active})">
+                                <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" data-name="${escapeHtml(row.name)}" onclick="toggleRoomStatusAjax(${parseInt(row.id, 10)}, this.dataset.name, ${active})">
                                     <i class="ti ${toggleIcon}"></i>
                                 </button>
                             </div>
@@ -594,7 +594,7 @@
             if (r.facilities && Array.isArray(r.facilities) && r.facilities.length > 0) {
                 facHtml = '<div class="d-flex flex-wrap gap-1 mt-1">';
                 r.facilities.forEach(f => {
-                    let qty = f.quantity > 1 ? ` (${f.quantity})` : '';
+                    let qty = parseInt(f.quantity, 10) > 1 ? ` (${parseInt(f.quantity, 10)})` : '';
                     facHtml += `<span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">${escapeHtml(f.facility_name)}${qty}</span>`;
                 });
                 facHtml += '</div>';
@@ -633,7 +633,7 @@
                         </div>
                     </div>
                     <div class="card-footer bg-light bg-opacity-50 border-top py-2 px-3 d-flex gap-2">
-                        <button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="toggleRoomStatusAjax(${r.id}, '${escapeHtml(r.name)}', ${active})" style="font-size: 0.785rem;">
+                        <button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" data-name="${escapeHtml(r.name)}" onclick="toggleRoomStatusAjax(${parseInt(r.id, 10)}, this.dataset.name, ${active})" style="font-size: 0.785rem;">
                             <i class="ti ${toggleIcon}"></i> <span>${toggleLabel}</span>
                         </button>
                         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="openEditModalById(${r.id})" style="font-size: 0.785rem;">

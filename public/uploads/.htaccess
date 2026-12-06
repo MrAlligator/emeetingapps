@@ -1,6 +1,14 @@
-# Disable script execution in uploads directory
-<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|inc|cgi|pl|sh|exe|bat)$">
+# Disable script and active HTML execution in uploads directory
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|inc|cgi|pl|py|sh|exe|bat|cmd|html|htm|xhtml|shtml|js|mjs)$">
     Require all denied
 </FilesMatch>
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
 
 Options -ExecCGI -Indexes

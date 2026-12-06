@@ -96,9 +96,9 @@
                 <label for="filterRole" class="form-label small fw-semibold text-secondary mb-1"><?= t('filter_role', 'Hak Akses (Role)') ?></label>
                 <select class="form-select form-select-sm" id="filterRole" onchange="onUserFilterChanged()">
                     <option value=""><?= t('filter_all_roles', 'Semua Role') ?></option>
-                    <option value="superadmin">Superadmin (IT / Dev)</option>
-                    <option value="admin_ga">Admin GA (HRGA)</option>
-                    <option value="employee">Employee (Karyawan)</option>
+                    <?php foreach ($roles as $rox) : ?>
+                        <option value="<?= (int) $rox['id'] ?>"><?= esc($rox['name']) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-3 d-flex align-items-end pt-3 pt-md-0">
@@ -155,7 +155,7 @@
             <!-- Load More Container -->
             <div id="userCardsMobileLoadMore" class="text-center mt-3 pt-2 d-none">
                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4 py-2 w-100 shadow-xs" onclick="loadMoreMobileUsers()">
-                    <i class="ti ti-chevron-down me-1"></i><span id="userLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i><span id="userLoadMoreText"><?= t('load_more') ?></span>
                 </button>
             </div>
         </div>
@@ -170,7 +170,7 @@
                 <input type="hidden" name="id" id="userId" value="">
 
                 <div class="modal-header border-bottom">
-                    <h5 class="modal-title fw-bold" id="userModalLabel"><?= t('users_btn_add', 'Tambah Pengguna') ?></h5>
+                    <h5 class="modal-title fw-bold" id="userModalLabel"><?= t('users_btn_add') ?></h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-3 p-md-4">
@@ -190,14 +190,14 @@
                         </div>
                         <div class="col-md-6">
                             <label for="userPassword" class="form-label small fw-semibold" id="labelUserPassword"><?= t('users_password', 'Password') ?> <span class="text-danger">*</span></label>
-                            <input type="password" class="form-control" id="userPassword" name="password" placeholder="Minimal 6 karakter">
-                            <div class="form-text small text-muted" id="userPasswordHelp">Wajib diisi minimal 6 karakter untuk akun baru.</div>
+                            <input type="password" class="form-control" id="userPassword" name="password" placeholder="">
+                            <div class="form-text small text-muted" id="userPasswordHelp"><?= t('pass_note_min') ?></div>
                         </div>
 
                         <div class="col-md-4">
                             <label for="userDepartmentId" class="form-label small fw-semibold"><?= t('departments_name', 'Divisi / Departemen') ?> <span class="text-danger">*</span></label>
                             <select class="form-select" id="userDepartmentId" name="department_id" required>
-                                <option value="" disabled selected>-- Pilih Departemen --</option>
+                                <option value="" disabled selected>-- <?= t('departments_select') ?> --</option>
                                 <?php if (!empty($departments)): ?>
                                     <?php foreach ($departments as $d): ?>
                                         <option value="<?= $d['id'] ?>"><?= esc($d['name']) ?></option>
@@ -208,7 +208,7 @@
                         <div class="col-md-4">
                             <label for="userPositionId" class="form-label small fw-semibold"><?= t('positions_name', 'Jabatan') ?> <span class="text-danger">*</span></label>
                             <select class="form-select" id="userPositionId" name="position_id" required>
-                                <option value="" disabled selected>-- Pilih Jabatan --</option>
+                                <option value="" disabled selected>-- <?= t('positions_select') ?> --</option>
                                 <?php if (!empty($positions)): ?>
                                     <?php foreach ($positions as $p): ?>
                                         <option value="<?= $p['id'] ?>"><?= esc($p['name']) ?> (Level <?= (int)$p['level'] ?>)</option>
@@ -219,24 +219,24 @@
                         <div class="col-md-4">
                             <label for="userRole" class="form-label small fw-semibold"><?= t('users_role', 'Hak Akses (Role)') ?> <span class="text-danger">*</span></label>
                             <select class="form-select" id="userRole" name="role" required>
-                                <option value="employee" selected>Employee (Karyawan)</option>
-                                <option value="admin_ga">Admin GA (HRGA)</option>
-                                <option value="superadmin">Superadmin (IT / Dev)</option>
+                                <?php foreach ($roles as $ro) : ?>
+                                    <option value="<?= (int) $ro['id'] ?>"><?= esc($ro['name']) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
 
                         <div class="col-md-4">
                             <label for="userEmployeeId" class="form-label small fw-semibold"><?= t('profile_nik', 'Nomor Induk Karyawan (NIK)') ?></label>
-                            <input type="text" class="form-control font-monospace" id="userEmployeeId" name="employee_id" placeholder="Contoh: EMP-001">
+                            <input type="text" class="form-control font-monospace" id="userEmployeeId" name="employee_id" placeholder="">
                         </div>
                         <div class="col-md-4">
                             <label for="userPhone" class="form-label small fw-semibold"><?= t('profile_phone', 'Nomor Telepon / WhatsApp') ?></label>
-                            <input type="text" class="form-control" id="userPhone" name="phone" placeholder="Contoh: 081234567890">
+                            <input type="text" class="form-control" id="userPhone" name="phone" placeholder="">
                         </div>
                         <div class="col-md-4">
                             <label for="userBranchId" class="form-label small fw-semibold"><?= t('branches_name', 'Cabang Kantor') ?></label>
                             <select class="form-select" id="userBranchId" name="branch_id">
-                                <option value="" selected>-- Pilih Cabang --</option>
+                                <option value="" selected>-- <?= t('branches_select') ?> --</option>
                                 <?php if (!empty($branches)): ?>
                                     <?php foreach ($branches as $br): ?>
                                         <option value="<?= $br['id'] ?>"><?= esc($br['name']) ?> (<?= esc($br['city']) ?>)</option>
@@ -279,7 +279,7 @@
                     </p>
                     <div class="mb-3">
                         <label for="newPasswordInput" class="form-label small fw-semibold"><?= t('reset_password_new', 'Password Baru') ?> <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" id="newPasswordInput" name="new_password" required minlength="6" placeholder="Minimal 6 karakter">
+                        <input type="password" class="form-control" id="newPasswordInput" name="new_password" required minlength="8" placeholder="Minimal 8 karakter">
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light">
@@ -395,9 +395,9 @@
                 {
                     data: 'role',
                     render: function(data) {
-                        if (data === 'superadmin' || data === 'admin') {
+                        if (data === 1 || data === 1) {
                             return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">SUPERADMIN</span>`;
-                        } else if (data === 'admin_ga') {
+                        } else if (data === 3) {
                             return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.7rem;">HRGA ADMIN</span>`;
                         } else {
                             return `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 0.7rem;">EMPLOYEE</span>`;
@@ -447,17 +447,17 @@
             ],
             language: {
                 search: "_INPUT_",
-                searchPlaceholder: "Cari pengguna / email...",
-                lengthMenu: "Tampilkan _MENU_ data",
-                info: "Menampilkan _START_ s/d _END_ dari _TOTAL_ pengguna",
-                infoEmpty: "Menampilkan 0 s/d 0 dari 0 data",
-                infoFiltered: "(disaring dari _MAX_ total pengguna)",
-                zeroRecords: "Tidak ada data pengguna yang sesuai",
+                searchPlaceholder: "<?= addslashes(t('dt_search_placeholder')) ?>",
+                lengthMenu: "<?= addslashes(t('dt_length_menu')) ?>",
+                info: "<?= addslashes(t('dt_info')) ?>",
+                infoEmpty: "<?= addslashes(t('dt_info_empty')) ?>",
+                infoFiltered: "<?= addslashes(t('dt_info_filtered')) ?>",
+                zeroRecords: "<?= addslashes(t('dt_zero_records')) ?>",
                 paginate: {
-                    first: "Pertama",
-                    last: "Terakhir",
-                    next: "Lanjut",
-                    previous: "Kembali"
+                    first: "<?= addslashes(t('dt_first')) ?>",
+                    last: "<?= addslashes(t('dt_last')) ?>",
+                    next: "<?= addslashes(t('dt_next')) ?>",
+                    previous: "<?= addslashes(t('dt_previous')) ?>"
                 }
             },
             drawCallback: function() {
@@ -468,7 +468,9 @@
                 // Render kartu mobile secara otomatis
                 try {
                     const api = this.api();
-                    allFilteredUsers = api.rows({ search: 'applied' }).data().toArray();
+                    allFilteredUsers = api.rows({
+                        search: 'applied'
+                    }).data().toArray();
                     renderMobileCards();
                 } catch (e) {
                     console.error('Error rendering mobile user cards:', e);
@@ -487,7 +489,7 @@
             container.innerHTML = `
                 <div class="text-center py-4 text-secondary">
                     <i class="ti ti-users-off fs-1 d-block mb-2 text-muted"></i>
-                    <span>Tidak ada data pengguna ditemukan.</span>
+                    <span><?= addslashes(t('dt_zero_records')) ?></span>
                 </div>
             `;
             if (loadMoreWrapper) loadMoreWrapper.classList.add('d-none');
@@ -519,7 +521,7 @@
             const pos = row.position_name || '-';
             const nik = row.employee_id ? `<span class="badge bg-secondary-subtle text-secondary font-monospace" style="font-size:0.65rem;">${escapeHtml(row.employee_id)}</span>` : '';
 
-            const toggleTitle = isActive ? 'Nonaktifkan akun' : 'Aktifkan akun';
+            const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= ('btn_activate') ?>';
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
 
@@ -599,8 +601,8 @@
         document.getElementById('userActive').checked = true;
         document.getElementById('userPassword').required = true;
         document.getElementById('labelUserPassword').innerHTML = 'Password <span class="text-danger">*</span>';
-        document.getElementById('userPasswordHelp').textContent = 'Wajib diisi minimal 6 karakter untuk akun baru.';
-        document.getElementById('userModalLabel').textContent = 'Tambah Pengguna Baru';
+        document.getElementById('userPasswordHelp').textContent = '<?= t('pass_note_min') ?>';
+        document.getElementById('userModalLabel').textContent = '<?= t('users_btn_add') ?>';
 
         const modal = new bootstrap.Modal(document.getElementById('userModal'));
         modal.show();
@@ -619,8 +621,8 @@
         document.getElementById('userBranchId').value = rowData.branch_id || '';
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').required = false;
-        document.getElementById('labelUserPassword').innerHTML = 'Password (Kosongkan jika tidak diubah)';
-        document.getElementById('userPasswordHelp').textContent = 'Hanya isi kolom ini jika ingin mengganti password akun.';
+        document.getElementById('labelUserPassword').innerHTML = 'Password (<?= t('note_pass_blank') ?>)';
+        document.getElementById('userPasswordHelp').textContent = '<?= t('note_pass_edit') ?>';
         document.getElementById('userDepartmentId').value = rowData.department_id || '';
         document.getElementById('userPositionId').value = rowData.position_id || '';
 
@@ -629,7 +631,7 @@
         document.getElementById('userRole').value = roleVal || 'employee';
 
         document.getElementById('userActive').checked = (rowData.is_active === true || rowData.is_active === 't' || rowData.is_active === 1 || rowData.is_active === '1');
-        document.getElementById('userModalLabel').textContent = 'Edit Data Pengguna';
+        document.getElementById('userModalLabel').textContent = '<?= t('users_edit_title') ?>';
 
         const modal = new bootstrap.Modal(document.getElementById('userModal'));
         modal.show();
@@ -644,7 +646,7 @@
         formData.append(csrfTokenName, csrfHash);
 
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span><?= t('saving') ?>';
 
         fetch('<?= site_url("master/user/save") ?>', {
                 method: 'POST',
@@ -656,7 +658,7 @@
             .then(res => res.json())
             .then(res => {
                 btn.disabled = false;
-                btn.innerHTML = 'Simpan Pengguna';
+                btn.innerHTML = '<?= t('save_user') ?>';
 
                 if (res.status === 'success') {
                     const modalEl = document.getElementById('userModal');
@@ -676,19 +678,19 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Gagal Menyimpan',
-                        text: res.message || 'Terjadi kesalahan sistem.'
+                        title: '<?= t('failed_save') ?>',
+                        text: res.message
                     });
                 }
             })
             .catch(err => {
                 btn.disabled = false;
-                btn.innerHTML = 'Simpan Pengguna';
+                btn.innerHTML = '<?= t('save_user') ?>';
                 console.error('Error saving user:', err);
                 Swal.fire({
                     icon: 'error',
-                    title: 'Gangguan Koneksi',
-                    text: 'Terjadi kesalahan komunikasi dengan server.'
+                    title: '<?= t('network_error') ?>',
+                    text: "<?= t('failed_connection') ?>"
                 });
             });
     }
@@ -697,18 +699,21 @@
         const rowData = usersTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
         if (!rowData) return;
         const currentStatus = (rowData.is_active === true || rowData.is_active === 't' || rowData.is_active === 1 || rowData.is_active === '1');
-        const name = rowData.full_name || 'Pengguna';
-        const actionText = currentStatus ? 'menonaktifkan' : 'mengaktifkan';
+        const name = rowData.full_name;
+        const actionText = currentStatus ? '<?= t('branch_confirmation_disable') ?>' : '<?= t('branch_confirmation_enable') ?>';
+        let notes = '<?= t('account_confirmation') ?>';
+        let rawText1 = notes.replace("_____", actionText);
+        let usednotes = rawText1.replace("___", name);
 
         Swal.fire({
-            title: 'Ubah Status Akun?',
-            text: `Apakah Anda yakin ingin ${actionText} akun: "${name}"?`,
+            title: '<?= t('chage_status_title') ?>',
+            text: usednotes,
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: currentStatus ? '#ef4444' : '#10b981',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Lanjutkan',
-            cancelButtonText: 'Batal'
+            confirmButtonText: '<?= t('yes') ?>',
+            cancelButtonText: '<?= t('btn_cancel') ?>'
         }).then((result) => {
             if (result.isConfirmed) {
                 fetch('<?= site_url("master/user/toggle/") ?>' + id, {
@@ -734,8 +739,8 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal',
-                                text: res.message || 'Gagal mengubah status.'
+                                title: '<?= t('failed') ?>',
+                                text: res.message
                             });
                         }
                     })
@@ -778,7 +783,7 @@
             .then(res => res.json())
             .then(res => {
                 btn.disabled = false;
-                btn.innerHTML = 'Reset Password Sekarang';
+                btn.innerHTML = '<?= t('reset_password') ?>';
 
                 if (res.status === 'success') {
                     const modalEl = document.getElementById('resetPasswordModal');
@@ -787,26 +792,26 @@
 
                     Swal.fire({
                         icon: 'success',
-                        title: 'Password Berhasil Direset',
+                        title: '<?= t('password_reset_succes') ?>',
                         text: res.message,
                         confirmButtonColor: '#1e3a8a'
                     });
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Gagal Reset Password',
-                        text: res.message || 'Terjadi kesalahan sistem.'
+                        title: '<?= t('password_reset_failed') ?>',
+                        text: res.message
                     });
                 }
             })
             .catch(err => {
                 btn.disabled = false;
-                btn.innerHTML = 'Reset Password Sekarang';
+                btn.innerHTML = '<?= t('reset_password') ?>';
                 console.error('Error resetting password:', err);
                 Swal.fire({
                     icon: 'error',
-                    title: 'Gangguan Koneksi',
-                    text: 'Terjadi kesalahan komunikasi dengan server.'
+                    title: '<?= t('system_fail') ?>',
+                    text: "<?= t('failed_connection') ?>",
                 });
             });
     }

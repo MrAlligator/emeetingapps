@@ -63,13 +63,17 @@ class ProfileController extends BaseController
             ]);
         }
 
-        // Validasi format foto
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/pjpeg', 'image/x-png'];
-        $mime = $file->getMimeType();
-        $ext  = strtolower($file->guessExtension() ?? $file->getClientExtension());
+        // Validasi format & isi biner foto (dukung juga kamera HP tanpa ekstensi nama file)
         $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
-
-        if (! in_array($mime, $allowedMimes, true) && ! in_array($ext, $allowedExts, true)) {
+        $clientExt   = strtolower($file->getClientExtension());
+        if ($clientExt !== '' && ! in_array($clientExt, $allowedExts, true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => t('unsupported_format'),
+            ]);
+        }
+        $ext = $clientExt !== '' ? $clientExt : strtolower((string) $file->guessExtension());
+        if (! is_safe_upload_file($file->getTempName(), $ext, (string) $file->getMimeType(), $allowedExts)) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => t('unsupported_format'),
@@ -92,14 +96,14 @@ class ProfileController extends BaseController
         // Hapus avatar lama jika ada
         $user = $this->userModel->find($userId);
         if (! empty($user['avatar'])) {
-            $oldFilePath = $uploadPath . $user['avatar'];
+            $oldFilePath = $uploadPath . basename((string) $user['avatar']);
             if (file_exists($oldFilePath) && is_file($oldFilePath)) {
                 @unlink($oldFilePath);
             }
         }
 
-        // Simpan foto baru dengan nama acak aman
-        $newFileName = $file->getRandomName();
+        // Simpan foto baru dengan nama acak aman & ekstensi tervalidasi
+        $newFileName = bin2hex(random_bytes(16)) . '.' . $ext;
         if ($file->isValid() && ! $file->hasMoved()) {
             $file->move($uploadPath, $newFileName);
         } else {
@@ -137,7 +141,7 @@ class ProfileController extends BaseController
         $user = $this->userModel->find($userId);
         if ($user && ! empty($user['avatar'])) {
             $uploadPath  = FCPATH . 'uploads/avatars/';
-            $oldFilePath = $uploadPath . $user['avatar'];
+            $oldFilePath = $uploadPath . basename((string) $user['avatar']);
             if (file_exists($oldFilePath) && is_file($oldFilePath)) {
                 @unlink($oldFilePath);
             }

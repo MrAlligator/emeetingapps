@@ -555,7 +555,7 @@
                             </button>`);
                         }
                         if (row.can_cancel) {
-                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" onclick="openCancelModal(${row.id}, '${escapeHtml(row.title)}', '${escapeHtml(row.meeting_date)}')">
+                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date)">
                                 <?= addslashes(t("meeting_btn_cancel")) ?>
                             </button>`);
                         }
@@ -691,7 +691,7 @@
                 </button>`);
             }
             if (row.can_cancel) {
-                btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" onclick="openCancelModal(${row.id}, '${escapeHtml(row.title)}', '${escapeHtml(row.meeting_date)}')" style="font-size: 0.775rem;">
+                btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date)" style="font-size: 0.775rem;">
                     <?= addslashes(t('meeting_btn_cancel')) ?>
                 </button>`);
             }
@@ -1323,7 +1323,7 @@
                                 </span>
                                 <span class="text-muted">&bull;</span>
                                 <span class="d-inline-flex align-items-center gap-1 text-dark fw-medium">
-                                    <i class="ti ti-clock text-primary"></i> ${(b.start_time || '').substring(0, 5)} - ${(b.end_time || '').substring(0, 5)} WIB
+                                    <i class="ti ti-clock text-primary"></i> ${escapeHtml((b.start_time || '').substring(0, 5))} - ${escapeHtml((b.end_time || '').substring(0, 5))} WIB
                                 </span>
                             </div>
                             <div class="d-flex align-items-center gap-1 text-secondary small">
@@ -1345,7 +1345,7 @@
         if (hasNotulensi) {
             let formattedSubmittedAt = '';
             if (b.notulensi_submitted_at) {
-                formattedSubmittedAt = b.notulensi_submitted_at.substring(0, 16).replace('T', ' ');
+                formattedSubmittedAt = escapeHtml(b.notulensi_submitted_at.substring(0, 16).replace('T', ' '));
             }
 
             bodyEl.innerHTML = metaHeader + `

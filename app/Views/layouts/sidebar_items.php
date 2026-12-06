@@ -12,8 +12,8 @@
                 $linkUrl  = (!empty($route) && $route !== '#') ? site_url($route) : 'javascript:void(0)';
                 ?>
                 <li>
-                    <a class="nav-link <?= $isActive ? 'active' : '' ?>" href="<?= $linkUrl ?>">
-                        <i class="<?= $cm['icon'] ?>"></i>
+                    <a class="nav-link <?= $isActive ? 'active' : '' ?>" href="<?= esc($linkUrl) ?>">
+                        <i class="<?= esc($cm['icon']) ?>"></i>
                         <span class="nav-text"><?= t($cm['text_key']) ?></span>
                     </a>
                 </li>

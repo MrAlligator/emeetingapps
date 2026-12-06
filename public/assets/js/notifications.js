@@ -186,7 +186,9 @@
         items.forEach(item => {
             const cfg = getTypeConfig(item.type);
             const isUnread = !item.is_read;
-            const targetUrl = item.action_url ? `${BASE_URL}${item.action_url}` : 'javascript:void(0)';
+            const rawUrl = String(item.action_url || '').trim();
+            const safeActionUrl = (rawUrl && !/^\s*(?:javascript|data|vbscript)\s*:/i.test(rawUrl)) ? `${BASE_URL}${rawUrl}` : 'javascript:void(0)';
+            const targetUrl = escapeHtml(safeActionUrl);
 
             let metaBadge = '';
             if (item.metadata) {
@@ -198,14 +200,14 @@
                     metaBadge = `
                         <div class="d-flex align-items-center flex-wrap gap-2 mt-2 text-secondary" style="font-size: 0.725rem;">
                             ${meta.room_name ? `<span class="badge bg-light text-secondary border px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size: 0.68rem; font-weight: normal;"><i class="ti ti-map-pin text-primary"></i> ${escapeHtml(meta.room_name)}</span>` : ''}
-                            ${meta.start_time ? `<span class="text-muted small"><i class="ti ti-clock me-1"></i> ${meta.start_time}</span>` : ''}
+                            ${meta.start_time ? `<span class="text-muted small"><i class="ti ti-clock me-1"></i> ${escapeHtml(meta.start_time)}</span>` : ''}
                         </div>
                     `;
                 } else if (meta && meta.due_date) {
                     metaBadge = `
                         <div class="mt-2">
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size: 0.68rem;">
-                                <i class="ti ti-alert-circle"></i> Tenggat: ${meta.due_date}
+                                <i class="ti ti-alert-circle"></i> Tenggat: ${escapeHtml(meta.due_date)}
                             </span>
                         </div>
                     `;
@@ -214,7 +216,7 @@
 
             html += `
                 <li class="notif-item-link ${isUnread ? 'notif-item-unread' : ''}">
-                    <a href="${targetUrl}" class="dropdown-item p-3 d-flex gap-3 align-items-start notif-item" data-id="${item.id}" style="white-space: normal;">
+                    <a href="${targetUrl}" class="dropdown-item p-3 d-flex gap-3 align-items-start notif-item" data-id="${parseInt(item.id, 10)}" style="white-space: normal;">
                         <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 ${cfg.iconBg} shadow-xs" style="width: 36px; height: 36px; font-size: 1.1rem; margin-top: 1px;">
                             <i class="ti ${cfg.icon}"></i>
                         </div>

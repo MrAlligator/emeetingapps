@@ -185,7 +185,7 @@
                                                 <i class="ti ti-clock opacity-75"></i> <?= date('d M Y, H:i', strtotime($n['created_at'])) ?>
                                             </span>
                                             <button type="button" class="btn btn-sm btn-light btn-icon text-muted p-0 rounded-circle btn-delete-notif d-inline-flex align-items-center justify-content-center"
-                                                data-id="<?= $n['id'] ?>" title="<?= t('btn_delete') ?>" style="width: 28px; height: 28px;">
+                                                data-id="<?= (int) $n['id'] ?>" title="<?= t('btn_delete') ?>" style="width: 28px; height: 28px;">
                                                 <i class="ti ti-trash fs-6"></i>
                                             </button>
                                         </div>
@@ -212,7 +212,7 @@
 
                                             <?php if (!empty($meta['meeting_date']) && !empty($meta['start_time'])): ?>
                                                 <span class="badge bg-light text-secondary border px-2.5 py-1.5 fw-normal d-inline-flex align-items-center gap-1.5" style="font-size: 0.75rem;">
-                                                    <i class="ti ti-calendar text-primary"></i> <?= date('d M Y', strtotime($meta['meeting_date'])) ?> (<?= $meta['start_time'] ?><?= !empty($meta['end_time']) ? ' - ' . $meta['end_time'] : '' ?>)
+                                                    <i class="ti ti-calendar text-primary"></i> <?= date('d M Y', strtotime($meta['meeting_date'])) ?> (<?= html_escape($meta['start_time']) ?><?= !empty($meta['end_time']) ? ' - ' . html_escape($meta['end_time']) : '' ?>)
                                                 </span>
                                             <?php endif; ?>
 
@@ -238,21 +238,21 @@
                                             $bookingId = $meta['booking_id'] ?? null;
                                             ?>
                                             <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5 shadow-xs btn-finish-task"
-                                                data-task-id="<?= $taskId ?>" data-notif-id="<?= $n['id'] ?>" style="font-size: 0.8125rem;">
+                                                data-task-id="<?= (int) $taskId ?>" data-notif-id="<?= (int) $n['id'] ?>" style="font-size: 0.8125rem;">
                                                 <i class="ti ti-check"></i>
                                                 <span><?= t('task_completed_title') ?></span>
                                             </button>
                                             <?php if ($bookingId): ?>
-                                                <a href="<?= site_url('dashboard?booking_id=' . $bookingId) ?>" class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5" style="font-size: 0.8125rem;">
+                                                <a href="<?= site_url('dashboard?booking_id=' . (int) $bookingId) ?>" class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5" style="font-size: 0.8125rem;">
                                                     <i class="ti ti-calendar"></i>
                                                     <span><?= t('see_meeting') ?></span>
                                                 </a>
                                             <?php endif; ?>
 
                                         <?php elseif ($type === 'meeting_invite' || $type === 'notulensi_published'): ?>
-                                            <a href="<?= site_url('dashboard?booking_id=' . $n['reference_id']) ?>"
+                                            <a href="<?= site_url('dashboard?booking_id=' . (int) $n['reference_id']) ?>"
                                                 class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5 shadow-xs btn-open-meeting"
-                                                data-id="<?= $n['id'] ?>" style="font-size: 0.8125rem;">
+                                                data-id="<?= (int) $n['id'] ?>" style="font-size: 0.8125rem;">
                                                 <i class="ti ti-calendar-event"></i>
                                                 <span><?= ($type === 'notulensi_published') ? t('read_notulen') : t('see_meeting_schedule') ?></span>
                                             </a>
@@ -265,7 +265,7 @@
                                         <?php endif; ?>
 
                                         <?php if ($isUnread): ?>
-                                            <button type="button" class="btn btn-sm btn-light text-secondary border btn-mark-read ms-auto rounded-pill px-3 py-1.5" data-id="<?= $n['id'] ?>" style="font-size: 0.8125rem;">
+                                            <button type="button" class="btn btn-sm btn-light text-secondary border btn-mark-read ms-auto rounded-pill px-3 py-1.5" data-id="<?= (int) $n['id'] ?>" style="font-size: 0.8125rem;">
                                                 <i class="ti ti-eye"></i> <?= t('mark_as_read') ?>
                                             </button>
                                         <?php endif; ?>

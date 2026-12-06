@@ -159,10 +159,11 @@
             <li class="ms-3 dropdown">
                 <a href="#" role="button" id="dropdownUser" data-bs-toggle="dropdown" aria-expanded="false" class="d-inline-flex align-items-center">
                     <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
-                        <?php if (!empty(session('avatar')) && file_exists(FCPATH . 'uploads/avatars/' . session('avatar'))): ?>
-                            <img src="<?= base_url('uploads/avatars/' . session('avatar')) ?>" alt="" class="avatar avatar-sm rounded-circle" />
+                        <?php $topAvatar = basename((string) session('avatar')); ?>
+                        <?php if ($topAvatar !== '' && is_file(FCPATH . 'uploads/avatars/' . $topAvatar)): ?>
+                            <img src="<?= base_url('uploads/avatars/' . rawurlencode($topAvatar)) ?>" alt="" class="avatar avatar-sm rounded-circle" />
                         <?php else: ?>
-                            <?= strtoupper(substr(session('full_name') ?? 'U', 0, 1)) ?>
+                            <?= esc(strtoupper(substr((string) (session('full_name') ?? 'U'), 0, 1))) ?>
                         <?php endif; ?>
                     </div>
                 </a>
@@ -170,16 +171,16 @@
                     <div>
                         <div class="d-flex gap-3 align-items-center border-dashed px-3 py-3">
                             <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
-                                <?php if (!empty(session('avatar')) && file_exists(FCPATH . 'uploads/avatars/' . session('avatar'))): ?>
-                                    <img src="<?= base_url('uploads/avatars/' . session('avatar')) ?>" alt="" class="avatar avatar-sm rounded-circle" />
+                                <?php if ($topAvatar !== '' && is_file(FCPATH . 'uploads/avatars/' . $topAvatar)): ?>
+                                    <img src="<?= base_url('uploads/avatars/' . rawurlencode($topAvatar)) ?>" alt="" class="avatar avatar-sm rounded-circle" />
                                 <?php else: ?>
-                                    <?= strtoupper(substr(session('full_name') ?? 'U', 0, 1)) ?>
+                                    <?= esc(strtoupper(substr((string) (session('full_name') ?? 'U'), 0, 1))) ?>
                                 <?php endif; ?>
                             </div>
                             <div>
-                                <h4 class="mb-0 small"><?= session('full_name') ?></h4>
+                                <h4 class="mb-0 small"><?= esc(session('full_name')) ?></h4>
                                 <span class="badge bg-success-subtle text-success border border-success-subtle small d-inline-flex align-items-center gap-1 px-2 py-1" id="liveSyncBadge">
-                                    <?= session('email') ?>
+                                    <?= esc(session('email')) ?>
                                 </span>
                             </div>
                         </div>

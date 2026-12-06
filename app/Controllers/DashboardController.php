@@ -280,10 +280,11 @@ class DashboardController extends BaseController
         $file = $this->request->getFile('attachment_file');
 
         if ($file && $file->isValid() && !$file->hasMoved()) {
+            $allowedAttachExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'];
             $validationRule = [
                 'attachment_file' => [
                     'label' => t('attachment'),
-                    'rules' => 'max_size[attachment_file,20480]|ext_in[attachment_file,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,png,jpg,jpeg]',
+                    'rules' => 'max_size[attachment_file,20480]|ext_in[attachment_file,' . implode(',', $allowedAttachExts) . ']',
                 ],
             ];
 
@@ -294,13 +295,22 @@ class DashboardController extends BaseController
                 ]);
             }
 
+            $attachExt = strtolower($file->getClientExtension());
+            if (!is_safe_upload_file($file->getTempName(), $attachExt, (string) $file->getMimeType(), $allowedAttachExts)) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => t('upload_failed') . ' ' . t('unsupported_format'),
+                ]);
+            }
+
             $uploadPath = FCPATH . 'uploads/meeting_attachments/';
             if (!is_dir($uploadPath)) {
                 mkdir($uploadPath, 0755, true);
             }
 
-            $attachmentName = $file->getClientName();
-            $attachmentFile = $file->getRandomName();
+            $cleanClientName = preg_replace('/[\x00-\x1F\x7F]/u', '', basename((string) $file->getClientName()));
+            $attachmentName  = mb_substr($cleanClientName ?: ('attachment.' . $attachExt), 0, 255);
+            $attachmentFile  = bin2hex(random_bytes(16)) . '.' . $attachExt;
             $file->move($uploadPath, $attachmentFile);
         }
 

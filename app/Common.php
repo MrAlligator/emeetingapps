@@ -28,7 +28,8 @@ if (! function_exists('t')) {
         static $currentLang = null;
 
         if ($currentLang === null) {
-            $currentLang = session()->get('lang') ?? 'id';
+            $lang = (string) (session()->get('lang') ?? 'id');
+            $currentLang = in_array($lang, ['id', 'en'], true) ? $lang : 'id';
         }
 
         if (! isset($localTranslations[$currentLang])) {
@@ -220,6 +221,10 @@ if (! function_exists('can_access_action')) {
      */
     function can_access_action(string $action, $menuIdentifier = 'my-bookings', ?string $role = null): bool
     {
+        if (! in_array($action, ['create', 'read', 'update', 'delete', 'print'], true)) {
+            return false;
+        }
+
         $currentRole = $role ?? (string) session('role');
         if (empty($currentRole)) {
             return false;
@@ -293,5 +298,101 @@ if (! function_exists('company_asset_url')) {
         $defaultFull = FCPATH . ltrim($defaultRelativePath, '/');
         $ver = is_file($defaultFull) ? ('?v=' . filemtime($defaultFull)) : '';
         return base_url($defaultRelativePath) . $ver;
+    }
+}
+
+if (! function_exists('is_safe_upload_file')) {
+    /**
+     * Validasi keamanan isi file upload (ekstensi, MIME, dan magic header) tanpa memblokir dokumen Office/ZIP/foto valid.
+     */
+    function is_safe_upload_file(string $tmpPath, string $clientExt, string $detectedMime, array $allowedExts): bool
+    {
+        $ext  = strtolower(trim($clientExt, ". \t\n\r\0\x0B"));
+        $mime = strtolower(trim($detectedMime));
+
+        if ($ext === '' || ! in_array($ext, $allowedExts, true) || ! is_file($tmpPath) || filesize($tmpPath) === 0) {
+            return false;
+        }
+
+        $head = (string) @file_get_contents($tmpPath, false, null, 0, 4096);
+        if ($head === '') {
+            return false;
+        }
+
+        // Tolak executable binary (PE MZ, ELF, Shebang) & injeksi skrip PHP
+        if (
+            str_starts_with($head, 'MZ')
+            || str_starts_with($head, "\x7FELF")
+            || str_starts_with($head, '#!')
+            || stripos($head, '<?php') !== false
+            || str_starts_with(ltrim($head), '<?=')
+        ) {
+            return false;
+        }
+
+        $blockedMimes = [
+            'text/x-php', 'application/x-httpd-php', 'application/x-php', 'text/php',
+            'text/html', 'application/xhtml+xml',
+            'text/javascript', 'application/javascript', 'application/x-javascript',
+            'application/x-msdownload', 'application/x-dosexec', 'application/x-executable',
+            'application/x-sh', 'application/x-bat', 'application/x-csh',
+        ];
+        if (in_array($mime, $blockedMimes, true) || ($ext !== 'svg' && $mime === 'image/svg+xml')) {
+            return false;
+        }
+
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $imgMimes = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp'];
+            if (! in_array($mime, $imgMimes, true)) {
+                return false;
+            }
+            $info = @getimagesize($tmpPath);
+            return is_array($info)
+                && $info[0] > 0
+                && $info[1] > 0
+                && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true);
+        }
+
+        if ($ext === 'ico') {
+            return str_starts_with($head, "\x00\x00\x01\x00")
+                || str_starts_with($head, "\x89PNG\r\n\x1a\n")
+                || @getimagesize($tmpPath) !== false;
+        }
+
+        if ($ext === 'svg') {
+            if (! in_array($mime, ['image/svg+xml', 'text/plain', 'text/xml', 'application/xml'], true)) {
+                return false;
+            }
+            $svg = (string) @file_get_contents($tmpPath);
+            return stripos($svg, '<svg') !== false
+                && ! preg_match('/<\s*(?:script|iframe|object|embed|foreignObject)\b|\bon\w+\s*=|(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/i', $svg);
+        }
+
+        if ($ext === 'pdf') {
+            return strpos(substr($head, 0, 1024), '%PDF-') !== false;
+        }
+
+        if ($ext === 'zip') {
+            return str_starts_with($head, "PK\x03\x04")
+                || str_starts_with($head, "PK\x05\x06")
+                || str_starts_with($head, "PK\x07\x08");
+        }
+
+        if (in_array($ext, ['docx', 'xlsx', 'pptx'], true)) {
+            return str_starts_with($head, "PK\x03\x04")
+                || str_starts_with($head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1");
+        }
+
+        if (in_array($ext, ['doc', 'xls', 'ppt'], true)) {
+            if (preg_match('/<\s*(?:script|!doctype\s+html|html|iframe|svg)\b/i', $head)) {
+                return false;
+            }
+            return str_starts_with($head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")
+                || str_starts_with($head, '{\\rtf')
+                || str_starts_with(ltrim($head), '<?xml')
+                || str_starts_with($head, "PK\x03\x04");
+        }
+
+        return false;
     }
 }

@@ -427,7 +427,7 @@
                                         <?= t('dash_btn_session_details') ?>
                                     </button>
                                     <?php if ($can_finish): ?>
-                                        <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="<?= t('dash_btn_finish') ?>" onclick="finishMeetingEarly(<?= $cur['id'] ?>, '<?= html_escape(addslashes($cur['title'])) ?>')">
+                                        <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="<?= t('dash_btn_finish') ?>" data-title="<?= html_escape($cur['title']) ?>" onclick="finishMeetingEarly(<?= (int) $cur['id'] ?>, this.dataset.title)">
                                             <i class="ti ti-player-stop"></i> <?= t('dash_btn_finish') ?>
                                         </button>
                                     <?php endif; ?>
@@ -1374,7 +1374,7 @@
         const facilities = JSON.parse(opt.getAttribute('data-facilities') || '[]');
 
         let facText = facilities.map(f => f.facility_name).join(', ') || 'Standar';
-        badge.innerHTML = `<strong><?= t('capacity') ?>:</strong> ${capacity} orang &bull; <strong><?= ucfirst(t('col_floor')) ?>:</strong> ${floor}<br><strong><?= t('facility') ?>:</strong> ${escapeHtml(facText)}`;
+        badge.innerHTML = `<strong><?= t('capacity') ?>:</strong> ${escapeHtml(capacity)} orang &bull; <strong><?= ucfirst(t('col_floor')) ?>:</strong> ${escapeHtml(floor)}<br><strong><?= t('facility') ?>:</strong> ${escapeHtml(facText)}`;
     }
 
     function checkConflictLive() {
@@ -2340,7 +2340,7 @@
                                 <button type="button" class="btn btn-light btn-sm flex-grow-1 text-secondary border" onclick="showMeetingDetailById(${cur.id})">
                                     Rincian Sesi
                                 </button>
-                                <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="Selesaikan rapat ini sekarang agar ruangan bebas" onclick="finishMeetingEarly(${cur.id}, '${escapeHtml(cur.title)}')">
+                                <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="Selesaikan rapat ini sekarang agar ruangan bebas" data-title="${escapeHtml(cur.title)}" onclick="finishMeetingEarly(${parseInt(cur.id, 10)}, this.dataset.title)">
                                     <i class="ti ti-player-stop"></i> Selesai
                                 </button>
                             </div>
@@ -2460,7 +2460,7 @@
                             <span class="timeline-stream-dot"></span>
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold text-dark small font-monospace" style="font-size: 0.775rem;">
-                                    ${(tm.start_time || '').substring(0, 5)} - ${(tm.end_time || '').substring(0, 5)} WIB
+                                    ${escapeHtml((tm.start_time || '').substring(0, 5))} - ${escapeHtml((tm.end_time || '').substring(0, 5))} WIB
                                 </span>
                                 ${badgeState}
                             </div>
