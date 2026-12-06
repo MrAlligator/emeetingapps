@@ -69,7 +69,10 @@ Seeded by `02_seed_demo.sql`:
 | Role | Username | Email | Password |
 | :--- | :--- | :--- | :--- |
 | Superadmin | `admin` | `admin@demo.local` | `admin123` |
+| Admin HRGA | `hrga` | `hrga@demo.local` | `demo123` |
 | Employee | `employee` | `employee@demo.local` | `demo123` |
+
+For the complete end-to-end workflow and per-role usage guide (Superadmin, Admin HRGA, Employee, and Kiosk Display), see [USER_GUIDE.md](USER_GUIDE.md).
 
 ## Open-Core Repository Scope
 
