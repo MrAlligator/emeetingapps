@@ -56,7 +56,7 @@
             <!-- Bell Notification Icon -->
             <li class="dropdown me-1 position-relative">
                 <a class="position-relative btn-icon btn-sm btn-light btn rounded-circle d-inline-flex align-items-center justify-content-center"
-                    id="dropdownNotif" data-bs-toggle="dropdown" aria-expanded="false" href="#" role="button" title="Notifikasi" style="width: 34px; height: 34px;">
+                    id="dropdownNotif" data-bs-toggle="dropdown" aria-expanded="false" href="#" role="button" title="<?= esc(t('notifications')) ?>" style="width: 34px; height: 34px;">
                     <i class="ti ti-bell text-secondary fs-5"></i>
                     <span id="topbarNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size: 0.65rem; padding: 0.25em 0.45em; margin-top: 6px; margin-left: -8px;">
                         0
@@ -71,7 +71,7 @@
                             </div>
                             <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.925rem;"><?= t('notifications') ?></h6>
                             <span id="topbarHeaderUnreadTag" class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 d-none" style="font-size: 0.65rem;">
-                                0 baru
+                                0 <?= t('notif_new_unit', 'baru') ?>
                             </span>
                         </div>
                         <a href="javascript:void(0)" id="topbarMarkAllRead" class="small text-decoration-none text-muted d-inline-flex align-items-center gap-1 flex-shrink-0 ms-2" style="font-size: 0.75rem;">

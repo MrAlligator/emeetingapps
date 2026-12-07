@@ -284,6 +284,7 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         const BASE_URL = window.BASE_URL || window.location.origin;
+        const escapeInboxHtml = s => String(s || '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}[c]));
 
         // Toast helper using standard Bootstrap / Sweetalert if available
         function showNotificationFeedback(msg, isSuccess = true) {
@@ -311,7 +312,7 @@
                 if (!taskId) return;
 
                 buttonEl.disabled = true;
-                buttonEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+                buttonEl.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> ${escapeInboxHtml(<?= jt('saving', 'Menyimpan...') ?>)}`;
 
                 // Kirim request ke update-status task
                 const formData = new FormData();
@@ -330,7 +331,7 @@
                         if (data.status === 'success') {
                             // Update tampilan tombol menjadi Selesai
                             buttonEl.className = 'btn btn-sm btn-success disabled rounded-3 d-inline-flex align-items-center gap-1.5';
-                            buttonEl.innerHTML = '<i class="ti ti-check"></i> <span>Tugas Selesai</span>';
+                            buttonEl.innerHTML = `<i class="ti ti-check"></i> <span>${escapeInboxHtml(<?= jt('inbox_task_done', 'Tugas Selesai') ?>)}</span>`;
 
                             // Tandai notifikasi sebagai dibaca
                             if (notifId) {
@@ -354,17 +355,17 @@
                                 window.EMeetingNotif.fetchUnreadCount();
                             }
 
-                            showNotificationFeedback('Tugas berhasil diselesaikan!');
+                            showNotificationFeedback(<?= jt('inbox_task_completed_msg', 'Tugas berhasil diselesaikan!') ?>);
                         } else {
                             buttonEl.disabled = false;
-                            buttonEl.innerHTML = '<i class="ti ti-check"></i> <span>Tandai Selesai</span>';
-                            showNotificationFeedback(data.message || 'Gagal memperbarui status tugas.', false);
+                            buttonEl.innerHTML = `<i class="ti ti-check"></i> <span>${escapeInboxHtml(<?= jt('task_completed_title', 'Tandai Selesai') ?>)}</span>`;
+                            showNotificationFeedback(data.message || <?= jt('status_fail', 'Gagal memperbarui status tugas.') ?>, false);
                         }
                     })
                     .catch(err => {
                         buttonEl.disabled = false;
-                        buttonEl.innerHTML = '<i class="ti ti-check"></i> <span>Tandai Selesai</span>';
-                        showNotificationFeedback('Terjadi kesalahan jaringan.', false);
+                        buttonEl.innerHTML = `<i class="ti ti-check"></i> <span>${escapeInboxHtml(<?= jt('task_completed_title', 'Tandai Selesai') ?>)}</span>`;
+                        showNotificationFeedback(<?= jt('network_error', 'Terjadi kesalahan jaringan.') ?>, false);
                     });
             });
         });
@@ -416,7 +417,7 @@
                     .then(res => res.json())
                     .then(data => {
                         if (data.status === 'success') {
-                            showNotificationFeedback('Semua notifikasi ditandai telah dibaca.');
+                            showNotificationFeedback(<?= jt('inbox_all_marked_read', 'Semua notifikasi ditandai telah dibaca.') ?>);
                             setTimeout(() => window.location.reload(), 600);
                         }
                     });
@@ -430,7 +431,7 @@
                 const notifId = this.getAttribute('data-id');
                 if (!notifId) return;
 
-                if (!confirm('Hapus notifikasi ini dari kotak masuk?')) {
+                if (!confirm(<?= jt('inbox_delete_confirm', 'Hapus notifikasi ini dari kotak masuk?') ?>)) {
                     return;
                 }
 

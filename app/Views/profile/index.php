@@ -183,7 +183,7 @@
                                     <label class="form-label small fw-semibold text-dark"><?= t('profile_phone') ?> <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-white border-end-0 text-success"><i class="ti ti-brand-whatsapp"></i></span>
-                                        <input type="text" class="form-control border-start-0" id="profilePhone" name="phone" value="<?= html_escape($user['phone'] ?? '') ?>" placeholder="Contoh: 081234567890" required>
+                                        <input type="text" class="form-control border-start-0" id="profilePhone" name="phone" value="<?= html_escape($user['phone'] ?? '') ?>" placeholder="<?= esc(t('profile_phone_placeholder', 'Contoh: 081234567890')) ?>" required>
                                     </div>
                                     <small class="text-muted" style="font-size: 0.7rem;"><?= t('profile_phone_help') ?></small>
                                 </div>
@@ -365,7 +365,7 @@
         if (typeof Swal !== 'undefined') {
             Swal.fire({
                 icon: 'error',
-                title: 'Perhatian',
+                title: <?= jt('attention_title', 'Perhatian') ?>,
                 text: msg,
                 confirmButtonColor: '#E66239'
             });
@@ -437,7 +437,7 @@
         const originalText = btn.innerHTML;
 
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${<?= jt('saving', 'Menyimpan...') ?>}`;
 
         const formData = new FormData(form);
 
@@ -459,7 +459,7 @@
             .catch(err => {
                 btn.disabled = false;
                 btn.innerHTML = originalText;
-                notifyError('Terjadi kesalahan jaringan saat memperbarui profil.');
+                notifyError(<?= jt('failed_connection', 'Terjadi kesalahan jaringan saat memperbarui profil.') ?>);
             });
     }
 
@@ -470,14 +470,14 @@
 
         // Validasi tipe file
         if (originalFile.type && !originalFile.type.startsWith('image/')) {
-            notifyError('File yang dipilih bukan merupakan format gambar yang valid.');
+            notifyError(<?= jt('profile_invalid_image', 'File yang dipilih bukan merupakan format gambar yang valid.') ?>);
             input.value = '';
             return;
         }
 
         Swal.fire({
-            title: 'Memproses Foto...',
-            text: 'Menyiapkan dan mengoptimalkan ukuran foto...',
+            title: <?= jt('profile_processing_photo', 'Memproses Foto...') ?>,
+            text: <?= jt('profile_processing_photo_desc', 'Menyiapkan dan mengoptimalkan ukuran foto...') ?>,
             allowOutsideClick: false,
             didOpen: () => {
                 Swal.showLoading();
@@ -493,8 +493,8 @@
         }
 
         Swal.update({
-            title: 'Mengunggah Foto Profil...',
-            text: 'Mohon tunggu sebentar...'
+            title: <?= jt('profile_uploading_photo', 'Mengunggah Foto Profil...') ?>,
+            text: <?= jt('tasks_modal_loading', 'Mohon tunggu sebentar...') ?>
         });
 
         const formData = new FormData();
@@ -536,7 +536,7 @@
                     // Munculkan tombol Hapus Foto jika belum ada
                     let removeBtn = document.getElementById('btnRemoveAvatar');
                     if (!removeBtn) {
-                        const btnHtml = `<button type="button" id="btnRemoveAvatar" class="btn btn-link text-danger btn-sm text-decoration-none p-0 mb-3" style="font-size: 0.75rem;" onclick="removeAvatar()"><i class="ti ti-trash me-1"></i>Hapus Foto</button>`;
+                        const btnHtml = `<button type="button" id="btnRemoveAvatar" class="btn btn-link text-danger btn-sm text-decoration-none p-0 mb-3" style="font-size: 0.75rem;" onclick="removeAvatar()"><i class="ti ti-trash me-1"></i>${<?= jt('profile_remove_photo', 'Hapus Foto') ?>}</button>`;
                         const roleBadge = document.querySelector('.card-body .mb-3');
                         if (roleBadge) roleBadge.insertAdjacentHTML('afterend', btnHtml);
                     }
@@ -547,21 +547,21 @@
             .catch(err => {
                 input.value = '';
                 Swal.close();
-                notifyError('Gagal mengunggah foto profil. Silakan coba kembali.');
+                notifyError(<?= jt('profile_upload_failed', 'Gagal mengunggah foto profil. Silakan coba kembali.') ?>);
             });
     }
 
     // 3. Hapus Avatar
     function removeAvatar() {
         Swal.fire({
-            title: 'Hapus Foto Profil?',
-            text: 'Foto profil Anda akan dihapus dan kembali menggunakan avatar inisial.',
+            title: <?= jt('profile_remove_photo_title', 'Hapus Foto Profil?') ?>,
+            text: <?= jt('profile_remove_photo_desc', 'Foto profil Anda akan dihapus dan kembali menggunakan avatar inisial.') ?>,
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#FB2C36',
             cancelButtonColor: '#525252',
-            confirmButtonText: 'Ya, Hapus',
-            cancelButtonText: 'Batal'
+            confirmButtonText: <?= jt('btn_yes_delete', 'Ya, Hapus') ?>,
+            cancelButtonText: <?= jt('btn_cancel', 'Batal') ?>
         }).then(result => {
             if (result.isConfirmed) {
                 const formData = new FormData();
@@ -583,7 +583,7 @@
                         }
                     })
                     .catch(err => {
-                        notifyError('Gagal menghapus foto profil.');
+                        notifyError(<?= jt('profile_remove_failed', 'Gagal menghapus foto profil.') ?>);
                     });
             }
         });
@@ -598,13 +598,13 @@
         const confirmPass = document.getElementById('confirmPassword').value;
 
         if (newPass !== confirmPass) {
-            notifyError('Konfirmasi kata sandi baru tidak cocok.');
+            notifyError(<?= jt('alert_confirm_pass', 'Konfirmasi kata sandi baru tidak cocok.') ?>);
             return;
         }
 
         const originalText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${<?= jt('saving', 'Menyimpan...') ?>}`;
 
         const formData = new FormData(form);
 
@@ -627,7 +627,7 @@
             .catch(err => {
                 btn.disabled = false;
                 btn.innerHTML = originalText;
-                notifyError('Terjadi kesalahan saat memperbarui kata sandi.');
+                notifyError(<?= jt('password_reset_failed', 'Terjadi kesalahan saat memperbarui kata sandi.') ?>);
             });
     }
 

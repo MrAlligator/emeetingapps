@@ -44,9 +44,9 @@ class BookingService
         if (!empty($conflicts)) {
             $first = $conflicts[0];
             $msg   = sprintf(
-                'Jadwal bentrok dengan "%s" oleh %s (%s - %s).',
+                t('booking_conflict_detail', 'Jadwal bentrok dengan "%s" oleh %s (%s - %s).'),
                 $first['title'],
-                $first['host_name'] ?? 'Penyelenggara lain',
+                $first['host_name'] ?? t('other_organizer', 'Penyelenggara lain'),
                 substr($first['start_time'], 0, 5),
                 substr($first['end_time'], 0, 5)
             );
@@ -444,13 +444,13 @@ class BookingService
         $minAdvanceMins = max(0, (int) app_setting('booking_min_advance_minutes', '15'));
         $currentMinuteTs = strtotime(date('Y-m-d H:i:00', $currentTs));
         if ($minAdvanceMins > 0 && $meetingStartTs < ($currentMinuteTs + ($minAdvanceMins * 60))) {
-            return "Pemesanan minimal dilakukan {$minAdvanceMins} menit sebelum rapat dimulai.";
+            return str_replace('___', (string) $minAdvanceMins, t('booking_min_advance_error', 'Pemesanan minimal dilakukan ___ menit sebelum rapat dimulai.'));
         }
 
         $maxAdvanceDays = max(1, (int) app_setting('booking_max_advance_days', '30'));
         $maxAllowedDate = date('Y-m-d', strtotime("+{$maxAdvanceDays} days", $currentTs));
         if (date('Y-m-d', $meetingStartTs) > $maxAllowedDate) {
-            return "Pemesanan maksimal dilakukan {$maxAdvanceDays} hari ke depan.";
+            return str_replace('___', (string) $maxAdvanceDays, t('booking_max_advance_error', 'Pemesanan maksimal dilakukan ___ hari ke depan.'));
         }
 
         return null;

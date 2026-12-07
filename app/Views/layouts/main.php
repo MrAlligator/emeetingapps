@@ -358,23 +358,25 @@
     </script>
     <!-- NOTIFICATIONS SYNC -->
     <script>
-        window.BASE_URL = '<?= rtrim(site_url(), '/') ?>';
-        window.I18N_NOTIF = {
-            just_now: '<?= addslashes(t("just_now", "Baru saja")) ?>',
-            minute_ago: '<?= addslashes(t("minute_ago", "menit lalu")) ?>',
-            hours_ago: '<?= addslashes(t("hours_ago", "jam lalu")) ?>',
-            yesterday: '<?= addslashes(t("yesterday", "Kemarin")) ?>',
-            days_ago: '<?= addslashes(t("days_ago", "hari lalu")) ?>',
-            invitation: '<?= addslashes(t("invitation", "Undangan")) ?>',
-            tasks: '<?= addslashes(t("meeting_btn_tasks", "Tugas")) ?>',
-            notes: '<?= addslashes(t("meeting_btn_notes", "Notulensi")) ?>',
-            cancelled: '<?= addslashes(t("cancelled", "Dibatalkan")) ?>',
-            loading: '<?= addslashes(t("loading_notifications", "Memuat notifikasi...")) ?>',
-            failed: '<?= addslashes(t("notifications_failed", "Gagal memuat notifikasi.")) ?>',
-            failed_conn: '<?= addslashes(t("failed_connection", "Terjadi kesalahan koneksi.")) ?>',
-            empty: '<?= addslashes(t("notification_notes", "Belum ada notifikasi baru.")) ?>',
-            notes2: '<?= addslashes(t("notification_notes_2", "Semua undangan rapat dan tugas Anda akan muncul di sini.")) ?>'
-        };
+        window.BASE_URL = <?= json_encode(rtrim(site_url(), '/'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        window.I18N_NOTIF = <?= json_encode([
+            'locale'      => (session('lang') === 'en') ? 'en-US' : 'id-ID',
+            'new_unit'    => t('notif_new_unit', 'baru'),
+            'just_now'    => t('just_now', 'Baru saja'),
+            'minute_ago'  => t('minute_ago', 'menit lalu'),
+            'hours_ago'   => t('hours_ago', 'jam lalu'),
+            'yesterday'   => t('yesterday', 'Kemarin'),
+            'days_ago'    => t('days_ago', 'hari lalu'),
+            'invitation'  => t('invitation', 'Undangan'),
+            'tasks'       => t('meeting_btn_tasks', 'Tugas'),
+            'notes'       => t('meeting_btn_notes', 'Notulensi'),
+            'cancelled'   => t('cancelled', 'Dibatalkan'),
+            'loading'     => t('loading_notifications', 'Memuat notifikasi...'),
+            'failed'      => t('notifications_failed', 'Gagal memuat notifikasi.'),
+            'failed_conn' => t('failed_connection', 'Terjadi kesalahan koneksi.'),
+            'empty'       => t('notification_notes', 'Belum ada notifikasi baru.'),
+            'notes2'      => t('notification_notes_2', 'Semua undangan rapat dan tugas Anda akan muncul di sini.'),
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
     </script>
     <script src="<?= base_url('assets/js/notifications.js') ?>"></script>
 

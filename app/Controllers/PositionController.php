@@ -26,7 +26,7 @@ class PositionController extends BaseController
 
         $data = [
             'positions'    => $this->positionModel->getAllPositions(false),
-            'page_title'   => 'Kelola Master Jabatan',
+            'page_title'   => t('positions_title', 'Kelola Master Jabatan'),
             'current_user' => $this->currentUser,
         ];
 
@@ -58,7 +58,7 @@ class PositionController extends BaseController
         $action = empty($id) ? 'create' : 'update';
 
         if (!can_access_action($action, 'master/position')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk ' . ($action === 'create' ? 'menambah' : 'mengubah') . ' jabatan.');
+            return $this->show403(t('error_403_note'));
         }
 
         $name        = trim((string) $this->request->getPost('name'));
@@ -127,7 +127,7 @@ class PositionController extends BaseController
     public function toggle($id): ResponseInterface
     {
         if (!can_access_action('delete', 'master/position')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mengubah status jabatan.');
+            return $this->show403(t('error_403_note'));
         }
 
         if (!$this->request->is('post')) {
@@ -165,7 +165,7 @@ class PositionController extends BaseController
         $db    = \Config\Database::connect();
         $users = $db->table('users')->where('position_id', $posId)->where('is_active', 1)->countAllResults();
         if ($users > 0) {
-            return "Jabatan tidak dapat dinonaktifkan karena masih digunakan oleh {$users} pengguna aktif. Pindahkan pengguna terlebih dahulu.";
+            return str_replace('___', (string) $users, t('position_in_use_error', 'Jabatan tidak dapat dinonaktifkan karena masih digunakan oleh ___ pengguna aktif. Pindahkan pengguna terlebih dahulu.'));
         }
         return null;
     }

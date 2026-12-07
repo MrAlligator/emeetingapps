@@ -75,7 +75,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchBranchInput" placeholder="Cari cabang, kota, kode, alamat..." autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchBranchInput" placeholder="<?= esc(t('branches_mobile_search_placeholder', 'Cari cabang, kota, kode, alamat...')) ?>" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchBranchClear" onclick="clearMobileBranchSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -88,7 +88,7 @@
             <!-- Load More Container -->
             <div id="branchCardsMobileLoadMore" class="text-center mt-3 pt-2 d-none">
                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4 py-2 w-100 shadow-xs" onclick="loadMoreMobileBranches()">
-                    <i class="ti ti-chevron-down me-1"></i><span id="branchLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i><span id="branchLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -111,19 +111,19 @@
                     <div class="row g-3">
                         <div class="col-md-5">
                             <label for="branchCode" class="form-label small fw-semibold text-dark"><?= t('col_branch_code') ?> <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control font-monospace text-uppercase rounded-3" id="branchCode" name="code" required placeholder="Contoh: HQ-JKT" maxlength="20">
+                            <input type="text" class="form-control font-monospace text-uppercase rounded-3" id="branchCode" name="code" required placeholder="<?= esc(t('branch_code_placeholder', 'Contoh: HQ-JKT')) ?>" maxlength="20">
                         </div>
                         <div class="col-md-7">
                             <label for="branchName" class="form-label small fw-semibold text-dark"><?= t('col_branch_name') ?> <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control rounded-3" id="branchName" name="name" required placeholder="Contoh: Kantor Pusat Jakarta">
+                            <input type="text" class="form-control rounded-3" id="branchName" name="name" required placeholder="<?= esc(t('branch_name_placeholder', 'Contoh: Kantor Pusat Jakarta')) ?>">
                         </div>
                         <div class="col-12">
                             <label for="branchCity" class="form-label small fw-semibold text-dark"><?= t('col_city') ?></label>
-                            <input type="text" class="form-control rounded-3" id="branchCity" name="city" placeholder="Contoh: Jakarta Selatan">
+                            <input type="text" class="form-control rounded-3" id="branchCity" name="city" placeholder="<?= esc(t('branch_city_placeholder', 'Contoh: Jakarta Selatan')) ?>">
                         </div>
                         <div class="col-12">
                             <label for="branchAddress" class="form-label small fw-semibold text-dark"><?= t('col_address') ?></label>
-                            <textarea class="form-control rounded-3" id="branchAddress" name="address" rows="3" placeholder="Alamat gedung / jalan / nomor kantor cabang..."></textarea>
+                            <textarea class="form-control rounded-3" id="branchAddress" name="address" rows="3" placeholder="<?= esc(t('branch_address_placeholder', 'Alamat gedung / jalan / nomor kantor cabang...')) ?>"></textarea>
                         </div>
                         <div class="col-12">
                             <div class="form-check form-switch pt-1">
@@ -310,7 +310,7 @@
                 <div class="text-center py-5 bg-light bg-opacity-50 border rounded-3 text-muted">
                     <i class="ti ti-building-off fs-1 d-block mb-2 text-secondary opacity-50"></i>
                     <h6 class="fw-bold text-dark mb-1"><?= addslashes(t('no_branches_found')) ?></h6>
-                    <p class="small text-secondary mb-0">Belum ada kantor cabang yang sesuai dengan pencarian.</p>
+                    <p class="small text-secondary mb-0">${escapeHtml(<?= jt('branches_table_notes', 'Belum ada kantor cabang yang sesuai dengan pencarian.') ?>)}</p>
                 </div>
             `;
             if (loadMoreWrapper) loadMoreWrapper.classList.add('d-none');
@@ -349,7 +349,7 @@
                         <div class="d-flex flex-column gap-1.5 pt-2 border-top border-light-subtle">
                             <div class="d-flex align-items-center gap-1.5 small text-secondary">
                                 <i class="ti ti-map-pin text-danger flex-shrink-0"></i>
-                                <span>Kota: <strong class="text-dark">${escapeHtml(b.city || '-')}</strong></span>
+                                <span>${escapeHtml(<?= jt('col_city', 'Kota') ?>)}: <strong class="text-dark">${escapeHtml(b.city || '-')}</strong></span>
                             </div>
                             <div class="d-flex align-items-start gap-1.5 small text-secondary">
                                 <i class="ti ti-building text-secondary flex-shrink-0 mt-0.5"></i>
@@ -376,7 +376,7 @@
         if (loadMoreWrapper && loadMoreText) {
             if (allFilteredBranches.length > mobileBranchLimit) {
                 loadMoreWrapper.classList.remove('d-none');
-                loadMoreText.textContent = `Muat Lebih Banyak (${visibleItems.length} dari ${allFilteredBranches.length} cabang)`;
+                loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${visibleItems.length} / ${allFilteredBranches.length})`;
             } else {
                 loadMoreWrapper.classList.add('d-none');
             }
@@ -517,7 +517,7 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal',
+                                title: <?= jt('failed', 'Gagal') ?>,
                                 text: body.message
                             });
                         }

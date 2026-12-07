@@ -23,7 +23,7 @@ class BranchController extends BaseController
 
         $data = [
             'branches'     => $this->branchModel->getAllBranches(),
-            'page_title'   => 'Kelola Master Cabang',
+            'page_title'   => t('branches_title', 'Kelola Master Cabang'),
             'current_user' => $this->currentUser
         ];
 
@@ -163,11 +163,12 @@ class BranchController extends BaseController
         $rooms = $db->table('rooms')->where('branch_id', $branchId)->where('is_active', 1)->countAllResults();
 
         $parts = [];
-        if ($users > 0) $parts[] = "{$users} pengguna aktif";
-        if ($rooms > 0) $parts[] = "{$rooms} ruangan aktif";
+        if ($users > 0) $parts[] = $users . ' ' . t('active_users_unit', 'pengguna aktif');
+        if ($rooms > 0) $parts[] = $rooms . ' ' . t('rooms_active', 'ruangan aktif');
 
         if (!empty($parts)) {
-            return 'Cabang tidak dapat dinonaktifkan karena masih digunakan oleh ' . implode(' dan ', $parts) . '. Pindahkan atau nonaktifkan terlebih dahulu.';
+            $conj = ' ' . t('word_and', 'dan') . ' ';
+            return str_replace('___', implode($conj, $parts), t('branch_in_use_error', 'Cabang tidak dapat dinonaktifkan karena masih digunakan oleh ___. Pindahkan atau nonaktifkan terlebih dahulu.'));
         }
         return null;
     }

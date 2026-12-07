@@ -258,11 +258,11 @@
                 <div class="modal-body p-3 p-md-4">
                     <div class="mb-3">
                         <label for="roleFormName" class="form-label small fw-semibold"><?= t('access_role_name_label', 'Nama Tampilan Role') ?> <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="roleFormName" name="name" required maxlength="100" placeholder="Contoh: Manager / Resepsionis / Supervisor GA">
+                        <input type="text" class="form-control" id="roleFormName" name="name" required maxlength="100" placeholder="<?= esc(t('access_role_name_placeholder', 'Contoh: Manager / Resepsionis / Supervisor GA')) ?>">
                     </div>
                     <div class="mb-1">
                         <label for="roleFormCode" class="form-label small fw-semibold"><?= t('access_role_code_label', 'Kode Sistem (Slug)') ?></label>
-                        <input type="text" class="form-control font-monospace" id="roleFormCode" name="role" maxlength="50" placeholder="Otomatis dari nama jika dikosongkan (misal: supervisor_ga)">
+                        <input type="text" class="form-control font-monospace" id="roleFormCode" name="role" maxlength="50" placeholder="<?= esc(t('access_role_code_placeholder', 'Otomatis dari nama jika dikosongkan (misal: supervisor_ga)')) ?>">
                         <small class="text-muted d-block mt-1" id="roleFormCodeHelp" style="font-size: 0.725rem;">
                             <?= t('access_role_code_hint', 'Huruf kecil dan garis bawah (_). Kode role inti sistem dikunci otomatis.') ?>
                         </small>
@@ -307,6 +307,8 @@
         'failed'         => t('failed', 'Gagal'),
         'connError'      => t('failed_connection', 'Gagal terhubung ke server.'),
         'lockedHint'     => t('access_locked_hint', 'Dikunci pada Superadmin agar tidak terkunci dari sistem'),
+        'coreBadge'      => t('access_core_badge', 'Inti'),
+        'noActiveMenus'  => t('access_no_active_menus', 'Tidak ada menu aktif.'),
         'addRoleTitle'   => t('access_btn_add_role', 'Tambah Role Baru'),
         'editRoleTitle'  => t('access_edit_role_title', 'Ubah Nama Role'),
         'delRoleConfirm' => t('access_delete_role_confirm', 'Hapus Role Ini?'),
@@ -442,7 +444,7 @@
     function renderDesktopTable() {
         const tbody = document.getElementById('matrixTableBody');
         if (!matrixGroups || matrixGroups.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Tidak ada menu aktif.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">${escapeHtml(I18N.noActiveMenus)}</td></tr>`;
             return;
         }
 
@@ -467,7 +469,7 @@
                             <div>
                                 <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
                                     <span>${escapeHtml(item.label)}</span>
-                                    ${locked ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.62rem;" title="${escapeHtml(I18N.lockedHint)}"><i class="ti ti-lock"></i> Inti</span>` : ''}
+                                    ${locked ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.62rem;" title="${escapeHtml(I18N.lockedHint)}"><i class="ti ti-lock"></i> ${escapeHtml(I18N.coreBadge)}</span>` : ''}
                                 </div>
                                 <small class="text-muted font-monospace" style="font-size: 0.7rem;">/${escapeHtml(item.routes)}</small>
                             </div>
@@ -505,7 +507,7 @@
     function renderMobileCards() {
         const container = document.getElementById('matrixMobileBody');
         if (!matrixGroups || matrixGroups.length === 0) {
-            container.innerHTML = '<div class="text-center py-4 text-muted small">Tidak ada menu aktif.</div>';
+            container.innerHTML = `<div class="text-center py-4 text-muted small">${escapeHtml(I18N.noActiveMenus)}</div>`;
             return;
         }
 
@@ -530,7 +532,7 @@
                                 <div class="min-w-0">
                                     <div class="fw-bold text-dark d-flex align-items-center gap-1 flex-wrap" style="font-size: 0.9rem;">
                                         <span>${escapeHtml(item.label)}</span>
-                                        ${locked ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.62rem;"><i class="ti ti-lock"></i> Inti</span>` : ''}
+                                        ${locked ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.62rem;"><i class="ti ti-lock"></i> ${escapeHtml(I18N.coreBadge)}</span>` : ''}
                                     </div>
                                     <div class="text-muted font-monospace text-truncate" style="font-size: 0.72rem;">/${escapeHtml(item.routes)}</div>
                                 </div>

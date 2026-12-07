@@ -130,7 +130,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchRoomInput" placeholder="Cari ruangan, gedung, lantai..." autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchRoomInput" placeholder="<?= esc(t('room_mobile_search_placeholder', 'Cari ruangan, gedung, lantai...')) ?>" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchRoomClear" onclick="clearMobileRoomSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -143,7 +143,7 @@
             <!-- Load More Container -->
             <div id="roomCardsMobileLoadMore" class="text-center mt-3 pt-2 d-none">
                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4 py-2 w-100 shadow-xs" onclick="loadMoreMobileRooms()">
-                    <i class="ti ti-chevron-down me-1"></i><span id="roomLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i><span id="roomLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -165,7 +165,7 @@
                 <div class="row g-3">
                     <div class="col-md-5">
                         <label for="roomName" class="form-label small fw-semibold"><?= t('room_name') ?> <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="roomName" name="name" required placeholder="Contoh: Ruang Rapat Garuda">
+                        <input type="text" class="form-control" id="roomName" name="name" required placeholder="<?= esc(t('room_name_placeholder', 'Contoh: Ruang Rapat Garuda')) ?>">
                     </div>
                     <div class="col-md-3">
                         <label for="roomCode" class="form-label small fw-semibold"><?= t('room_code') ?> <span class="text-danger">*</span></label>
@@ -185,7 +185,7 @@
 
                     <div class="col-md-4">
                         <label for="roomFloor" class="form-label small fw-semibold"><?= t('location') ?> <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="roomFloor" name="floor" required placeholder="Lantai 1">
+                        <input type="text" class="form-control" id="roomFloor" name="floor" required placeholder="<?= esc(t('room_floor_placeholder', 'Lantai 1')) ?>">
                     </div>
                     <div class="col-md-4">
                         <label for="roomCapacity" class="form-label small fw-semibold"><?= t('capacity') ?> <span class="text-danger">*</span></label>
@@ -198,7 +198,7 @@
 
                     <div class="col-12">
                         <label for="roomDesc" class="form-label small fw-semibold"><?= t('description') ?></label>
-                        <textarea class="form-control" id="roomDesc" name="description" rows="2" placeholder="Keterangan fungsi ruangan atau catatan khusus"></textarea>
+                        <textarea class="form-control" id="roomDesc" name="description" rows="2" placeholder="<?= esc(t('room_desc_placeholder', 'Keterangan fungsi ruangan atau catatan khusus')) ?>"></textarea>
                     </div>
 
                     <div class="col-12">
@@ -658,7 +658,7 @@
         if (loadMoreWrapper && loadMoreText) {
             if (allFilteredRooms.length > mobileRoomLimit) {
                 loadMoreWrapper.classList.remove('d-none');
-                loadMoreText.textContent = `Muat Lebih Banyak (${visibleItems.length} dari ${allFilteredRooms.length} ruangan)`;
+                loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${visibleItems.length} / ${allFilteredRooms.length})`;
             } else {
                 loadMoreWrapper.classList.add('d-none');
             }
@@ -706,7 +706,7 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal',
+                                title: <?= jt('failed', 'Gagal') ?>,
                                 text: data.message,
                                 confirmButtonColor: '#E66239'
                             });

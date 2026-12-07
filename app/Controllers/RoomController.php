@@ -33,7 +33,7 @@ class RoomController extends BaseController
             'branches'           => $this->branchModel->getAllBranches(),
             'rooms'              => $this->roomModel->getAllRooms(false, $branch_filter),
             'selected_branch_id' => $branch_filter,
-            'page_title'         => 'Kelola Master Ruang Rapat',
+            'page_title'         => t('rooms_title', 'Kelola Master Ruang Rapat'),
             'current_user'       => $this->currentUser
         ];
 

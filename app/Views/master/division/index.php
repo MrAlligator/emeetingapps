@@ -90,7 +90,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchDivisionInput" placeholder="Cari divisi, kode, atau deskripsi..." autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchDivisionInput" placeholder="<?= esc(t('division_mobile_search_placeholder', 'Cari divisi, kode, atau deskripsi...')) ?>" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchDivisionClear" onclick="clearMobileDivisionSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -103,7 +103,7 @@
             <!-- Load More Container -->
             <div id="divisionCardsMobileLoadMore" class="text-center mt-3 pt-2 d-none">
                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4 py-2 w-100 shadow-xs" onclick="loadMoreMobileDivisions()">
-                    <i class="ti ti-chevron-down me-1"></i><span id="divisionLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i><span id="divisionLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -125,15 +125,15 @@
                 <div class="row g-3">
                     <div class="col-md-5">
                         <label for="deptCode" class="form-label small fw-semibold text-dark"><?= t('col_dept_code', 'Kode Divisi') ?> <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control font-monospace text-uppercase rounded-3" id="deptCode" name="code" required maxlength="20" placeholder="Contoh: IT, HR, FIN">
+                        <input type="text" class="form-control font-monospace text-uppercase rounded-3" id="deptCode" name="code" required maxlength="20" placeholder="<?= esc(t('division_code_placeholder', 'Contoh: IT, HR, FIN')) ?>">
                     </div>
                     <div class="col-md-7">
                         <label for="deptName" class="form-label small fw-semibold text-dark"><?= t('col_dept_name', 'Nama Divisi') ?> <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-3" id="deptName" name="name" required placeholder="Contoh: Information Technology">
+                        <input type="text" class="form-control rounded-3" id="deptName" name="name" required placeholder="<?= esc(t('division_name_placeholder', 'Contoh: Information Technology')) ?>">
                     </div>
                     <div class="col-12">
                         <label for="deptDesc" class="form-label small fw-semibold text-dark"><?= t('col_description', 'Deskripsi') ?></label>
-                        <textarea class="form-control rounded-3" id="deptDesc" name="description" rows="3" placeholder="Deskripsi tugas dan fungsi divisi..."></textarea>
+                        <textarea class="form-control rounded-3" id="deptDesc" name="description" rows="3" placeholder="<?= esc(t('division_desc_placeholder', 'Deskripsi tugas dan fungsi divisi...')) ?>"></textarea>
                     </div>
                     <div class="col-12">
                         <div class="form-check form-switch pt-1">
@@ -257,7 +257,7 @@
 
                         const btns = [];
                         if (canUpdate) {
-                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit divisi" onclick="openEditDeptModal(${row.id})">
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="${escapeHtml(<?= jt('division_edit_title', 'Ubah Divisi') ?>)}" onclick="openEditDeptModal(${row.id})">
                                 <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
                             </button>`);
                         }
@@ -372,7 +372,7 @@
         if (loadMoreWrapper && loadMoreText) {
             if (allFilteredDivisions.length > mobileDivisionLimit) {
                 loadMoreWrapper.classList.remove('d-none');
-                loadMoreText.textContent = `Muat Lebih Banyak (${visibleItems.length} dari ${allFilteredDivisions.length} divisi)`;
+                loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${visibleItems.length} / ${allFilteredDivisions.length})`;
             } else {
                 loadMoreWrapper.classList.add('d-none');
             }
@@ -403,7 +403,7 @@
         document.getElementById('deptName').value = rowData.name || '';
         document.getElementById('deptDesc').value = rowData.description || '';
         document.getElementById('deptActive').checked = (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
-        document.getElementById('deptModalLabel').textContent = 'Edit Divisi';
+        document.getElementById('deptModalLabel').textContent = <?= jt('division_edit_title', 'Ubah Divisi') ?>;
 
         const modal = new bootstrap.Modal(document.getElementById('deptModal'));
         modal.show();
@@ -464,7 +464,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: '<?= t('network_error', 'Kesalahan Jaringan') ?>',
-                    text: 'Gagal terhubung ke server.'
+                    text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
                 });
             });
     }
@@ -526,7 +526,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: '<?= t('network_error', 'Kesalahan Jaringan') ?>',
-                            text: 'Gagal terhubung ke server.'
+                            text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
                         });
                     });
             }

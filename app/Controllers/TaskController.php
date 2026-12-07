@@ -28,7 +28,7 @@ class TaskController extends BaseController
         }
 
         $data = [
-            'page_title' => 'Task & Action Items Saya',
+            'page_title' => t('tasks_page_title', 'Task & Action Items Saya'),
             'current_user' => $this->currentUser,
             'counts' => $this->taskModel->getUserTaskCounts($this->currentUser['id']),
         ];
@@ -69,7 +69,7 @@ class TaskController extends BaseController
         if (empty($userId)) {
             return $this->response->setStatusCode(401)->setJSON([
                 'status'  => 'error',
-                'message' => 'Sesi login telah berakhir. Silakan login kembali.',
+                'message' => t('alert_session', 'Sesi login telah berakhir. Silakan login kembali.'),
             ]);
         }
 
@@ -82,7 +82,7 @@ class TaskController extends BaseController
         if (empty($bookingId) || empty($assignedTo) || empty($title)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Rapat, PIC yang ditugaskan, dan judul tugas wajib diisi.',
+                'message' => t('task_required_fields', 'Rapat, PIC yang ditugaskan, dan judul tugas wajib diisi.'),
             ]);
         }
 
@@ -90,7 +90,7 @@ class TaskController extends BaseController
         if (!$booking) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
-                'message' => 'Rapat tidak ditemukan.',
+                'message' => t('booking_not_found', 'Rapat tidak ditemukan.'),
             ]);
         }
 
@@ -111,7 +111,7 @@ class TaskController extends BaseController
         if (!$isAdmin && !$isHost && !$isPart) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Anda tidak memiliki akses pada rapat ini.',
+                'message' => t('task_no_meeting_access', 'Anda tidak memiliki akses pada rapat ini.'),
             ]);
         }
 
@@ -146,7 +146,7 @@ class TaskController extends BaseController
 
         return $this->response->setStatusCode(201)->setJSON([
             'status'  => 'success',
-            'message' => 'Action item / task berhasil ditambahkan.',
+            'message' => t('added_task', 'Action item / task berhasil ditambahkan.'),
             'data'    => $task,
         ]);
     }
@@ -164,7 +164,7 @@ class TaskController extends BaseController
         if (empty($userId)) {
             return $this->response->setStatusCode(401)->setJSON([
                 'status'  => 'error',
-                'message' => 'Sesi login telah berakhir.',
+                'message' => t('alert_session', 'Sesi login telah berakhir.'),
             ]);
         }
 
@@ -174,7 +174,7 @@ class TaskController extends BaseController
         if (empty($taskId) || !in_array($status, ['pending', 'in_progress', 'completed'], true)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
-                'message' => 'Parameter task tidak valid.',
+                'message' => t('task_invalid_params', 'Parameter task tidak valid.'),
             ]);
         }
 
@@ -182,7 +182,7 @@ class TaskController extends BaseController
         if (!$task) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
-                'message' => 'Tugas tidak ditemukan.',
+                'message' => t('task_not_found', 'Tugas tidak ditemukan.'),
             ]);
         }
 
@@ -194,7 +194,7 @@ class TaskController extends BaseController
         if (!$isAdmin && !$isAssigned && !$isCreator) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Anda tidak memiliki hak akses untuk memperbarui status tugas ini.',
+                'message' => t('task_forbidden_update', 'Anda tidak memiliki hak akses untuk memperbarui status tugas ini.'),
             ]);
         }
 
@@ -209,7 +209,7 @@ class TaskController extends BaseController
 
         return $this->response->setJSON([
             'status'  => 'success',
-            'message' => 'Status tugas berhasil diperbarui.',
+            'message' => t('task_status_updated', 'Status tugas berhasil diperbarui.'),
             'task'    => $this->taskModel->getTaskById($taskId),
         ]);
     }
@@ -227,7 +227,7 @@ class TaskController extends BaseController
         if (empty($userId)) {
             return $this->response->setStatusCode(401)->setJSON([
                 'status'  => 'error',
-                'message' => 'Sesi login telah berakhir.',
+                'message' => t('alert_session', 'Sesi login telah berakhir.'),
             ]);
         }
 
@@ -237,7 +237,7 @@ class TaskController extends BaseController
         if (!$task) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
-                'message' => 'Tugas tidak ditemukan.',
+                'message' => t('task_not_found', 'Tugas tidak ditemukan.'),
             ]);
         }
 
@@ -248,7 +248,7 @@ class TaskController extends BaseController
         if (!$isAdmin && !$isCreator) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Anda tidak memiliki hak akses untuk menghapus tugas ini.',
+                'message' => t('task_forbidden_delete', 'Anda tidak memiliki hak akses untuk menghapus tugas ini.'),
             ]);
         }
 
@@ -256,7 +256,7 @@ class TaskController extends BaseController
 
         return $this->response->setJSON([
             'status'  => 'success',
-            'message' => 'Tugas berhasil dihapus.',
+            'message' => t('task_deleted_success', 'Tugas berhasil dihapus.'),
         ]);
     }
 
@@ -273,7 +273,7 @@ class TaskController extends BaseController
         if (!$booking) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
-                'message' => 'Data rapat tidak ditemukan.',
+                'message' => t('booking_not_found', 'Data rapat tidak ditemukan.'),
             ]);
         }
 
@@ -304,7 +304,7 @@ class TaskController extends BaseController
                 if ($pUid > 0 && !in_array($pUid, $addedUserIds, true)) {
                     $assignees[] = [
                         'id'         => $pUid,
-                        'full_name'  => $p['full_name'] ?? ('Peserta #' . $pUid),
+                        'full_name'  => $p['full_name'] ?? (t('meetings_role_participant', 'Peserta') . ' #' . $pUid),
                         'department' => $p['department'] ?? '-',
                     ];
                     $addedUserIds[] = $pUid;

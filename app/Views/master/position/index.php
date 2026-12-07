@@ -90,7 +90,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchPositionInput" placeholder="Cari jabatan, level, deskripsi..." autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchPositionInput" placeholder="<?= esc(t('position_mobile_search_placeholder', 'Cari jabatan, level, deskripsi...')) ?>" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchPositionClear" onclick="clearMobilePositionSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -103,7 +103,7 @@
             <!-- Load More Container -->
             <div id="positionCardsMobileLoadMore" class="text-center mt-3 pt-2 d-none">
                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4 py-2 w-100 shadow-xs" onclick="loadMoreMobilePositions()">
-                    <i class="ti ti-chevron-down me-1"></i><span id="positionLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i><span id="positionLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -130,21 +130,21 @@
                     <div class="col-md-4">
                         <label for="posLevel" class="form-label small fw-semibold text-dark"><?= t('col_level', 'Level') ?> <span class="text-danger">*</span></label>
                         <select class="form-select rounded-3" id="posLevel" name="level" required>
-                            <option value="1">Level 1 (Staff / Pelaksana)</option>
-                            <option value="2">Level 2 (Senior Staff)</option>
-                            <option value="3">Level 3 (Supervisor)</option>
-                            <option value="4">Level 4 (Assistant Manager)</option>
-                            <option value="5">Level 5 (Manager)</option>
-                            <option value="6">Level 6 (General Manager)</option>
-                            <option value="7">Level 7 (Direksi / Eksekutif)</option>
-                            <option value="8">Level 8 (Komisaris / VP)</option>
-                            <option value="9">Level 9 (C-Level)</option>
-                            <option value="10">Level 10 (Owner / Presiden)</option>
+                            <option value="1"><?= t('pos_level_1', 'Level 1 (Staff / Pelaksana)') ?></option>
+                            <option value="2"><?= t('pos_level_2', 'Level 2 (Senior Staff)') ?></option>
+                            <option value="3"><?= t('pos_level_3', 'Level 3 (Supervisor)') ?></option>
+                            <option value="4"><?= t('pos_level_4', 'Level 4 (Assistant Manager)') ?></option>
+                            <option value="5"><?= t('pos_level_5', 'Level 5 (Manager)') ?></option>
+                            <option value="6"><?= t('pos_level_6', 'Level 6 (General Manager)') ?></option>
+                            <option value="7"><?= t('pos_level_7', 'Level 7 (Direksi / Eksekutif)') ?></option>
+                            <option value="8"><?= t('pos_level_8', 'Level 8 (Komisaris / VP)') ?></option>
+                            <option value="9"><?= t('pos_level_9', 'Level 9 (C-Level)') ?></option>
+                            <option value="10"><?= t('pos_level_10', 'Level 10 (Owner / Presiden)') ?></option>
                         </select>
                     </div>
                     <div class="col-12">
                         <label for="posDesc" class="form-label small fw-semibold text-dark"><?= t('col_description', 'Deskripsi') ?></label>
-                        <textarea class="form-control rounded-3" id="posDesc" name="description" rows="3" placeholder="Tanggung jawab umum atau uraian posisi jabatan..."></textarea>
+                        <textarea class="form-control rounded-3" id="posDesc" name="description" rows="3" placeholder="<?= esc(t('position_desc_placeholder', 'Tanggung jawab umum atau uraian posisi jabatan...')) ?>"></textarea>
                     </div>
                     <div class="col-12">
                         <div class="form-check form-switch pt-1">
@@ -236,7 +236,7 @@
                         const count = parseInt(row.user_count || 0);
                         return `<div>
                             <div class="fw-semibold text-dark">${escapeHtml(row.name)}</div>
-                            <small class="text-secondary" style="font-size:0.75rem;"><i class="ti ti-users me-1"></i>${count} karyawan memegang jabatan ini</small>
+                            <small class="text-secondary" style="font-size:0.75rem;"><i class="ti ti-users me-1"></i>${count} ${escapeHtml(<?= jt('position_holders_unit', 'karyawan memegang jabatan ini') ?>)}</small>
                         </div>`;
                     }
                 },
@@ -269,13 +269,13 @@
                         const canUpdate = <?= can_access_action('update', 'master/position') ? 'true' : 'false' ?>;
                         const canDelete = <?= can_access_action('delete', 'master/position') ? 'true' : 'false' ?>;
                         const isActive = (row.is_active === 't' || row.is_active === true || row.is_active === 1 || row.is_active === '1');
-                        const toggleTitle = isActive ? 'Nonaktifkan' : 'Aktifkan';
+                        const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
 
                         const btns = [];
                         if (canUpdate) {
-                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit jabatan" onclick="openEditPosModal(${row.id})">
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="${escapeHtml(<?= jt('position_edit_title', 'Ubah Jabatan') ?>)}" onclick="openEditPosModal(${row.id})">
                                 <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
                             </button>`);
                         }
@@ -331,7 +331,7 @@
                 <div class="text-center py-5 bg-light bg-opacity-50 border rounded-3 text-muted">
                     <i class="ti ti-briefcase-off fs-1 d-block mb-2 text-secondary opacity-50"></i>
                     <h6 class="fw-bold text-dark mb-1"><?= addslashes(t('no_positions_found', 'Tidak ada data jabatan')) ?></h6>
-                    <p class="small text-secondary mb-0">Belum ada jabatan yang sesuai dengan pencarian.</p>
+                    <p class="small text-secondary mb-0">${escapeHtml(<?= jt('positions_table_notes', 'Belum ada jabatan yang sesuai dengan pencarian.') ?>)}</p>
                 </div>
             `;
             if (loadMoreWrapper) loadMoreWrapper.classList.add('d-none');
@@ -342,7 +342,7 @@
         let html = '';
         visibleItems.forEach(p => {
             const isActive = (p.is_active === 't' || p.is_active === true || p.is_active === 1 || p.is_active === '1');
-            const toggleTitle = isActive ? 'Nonaktifkan' : 'Aktifkan';
+            const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
             const count = parseInt(p.user_count || 0);
@@ -371,11 +371,11 @@
                     <div class="card-body p-3">
                         <h6 class="fw-bold text-dark mb-1 fs-6">${escapeHtml(p.name || '-')}</h6>
                         <div class="text-secondary small mb-2.5" style="font-size: 0.785rem;">
-                            <i class="ti ti-users me-1 text-primary"></i><strong>${count}</strong> karyawan memegang jabatan ini
+                            <i class="ti ti-users me-1 text-primary"></i><strong>${count}</strong> ${escapeHtml(<?= jt('position_holders_unit', 'karyawan memegang jabatan ini') ?>)}
                         </div>
 
                         <div class="pt-2 border-top border-light-subtle small text-secondary">
-                            ${p.description ? escapeHtml(p.description) : '<span class="text-muted fst-italic">Tidak ada deskripsi</span>'}
+                            ${p.description ? escapeHtml(p.description) : `<span class="text-muted fst-italic">${escapeHtml(<?= jt('no_description', 'Tidak ada deskripsi') ?>)}</span>`}
                         </div>
                     </div>
                     ${(<?= can_access_action('update', 'master/position') || can_access_action('delete', 'master/position') ? 'true' : 'false' ?>) ? `
@@ -397,7 +397,7 @@
         if (loadMoreWrapper && loadMoreText) {
             if (allFilteredPositions.length > mobilePositionLimit) {
                 loadMoreWrapper.classList.remove('d-none');
-                loadMoreText.textContent = `Muat Lebih Banyak (${visibleItems.length} dari ${allFilteredPositions.length} jabatan)`;
+                loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${visibleItems.length} / ${allFilteredPositions.length})`;
             } else {
                 loadMoreWrapper.classList.add('d-none');
             }
@@ -429,7 +429,7 @@
         document.getElementById('posLevel').value = rowData.level || 1;
         document.getElementById('posDesc').value = rowData.description || '';
         document.getElementById('posActive').checked = (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
-        document.getElementById('positionModalLabel').textContent = 'Edit Jabatan';
+        document.getElementById('positionModalLabel').textContent = <?= jt('position_edit_title', 'Ubah Jabatan') ?>;
 
         const modal = new bootstrap.Modal(document.getElementById('positionModal'));
         modal.show();
@@ -479,8 +479,8 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: '<?= t('failed', 'Gagal') ?>',
-                        text: body.message || 'Terjadi kesalahan saat menyimpan jabatan.'
+                        title: <?= jt('failed', 'Gagal') ?>,
+                        text: body.message || <?= jt('failed_save', 'Terjadi kesalahan saat menyimpan jabatan.') ?>
                     });
                 }
             })
@@ -490,7 +490,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: '<?= t('network_error', 'Kesalahan Jaringan') ?>',
-                    text: 'Gagal terhubung ke server.'
+                    text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
                 });
             });
     }
@@ -498,17 +498,18 @@
     function togglePosStatus(id) {
         const rowData = positionsTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
         const isActive = rowData && (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
-        const actionText = isActive ? 'Nonaktifkan' : 'Aktifkan';
+        const actionText = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
+        const confirmTpl = <?= jt('confirm_position', 'Konfirmasi _____ Jabatan?') ?>;
 
         Swal.fire({
-            title: `Konfirmasi ${actionText} Jabatan?`,
-            text: isActive ? "Jabatan yang dinonaktifkan tidak dapat dipilih pada penugasan karyawan baru." : "Jabatan akan diaktifkan kembali.",
+            title: confirmTpl.replace('_____', actionText),
+            text: isActive ? <?= jt('position_confnotes_disable', 'Jabatan yang dinonaktifkan tidak dapat dipilih pada penugasan karyawan baru.') ?> : <?= jt('position_confnotes_enable', 'Jabatan akan diaktifkan kembali.') ?>,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: isActive ? '#dc2626' : '#16a34a',
             cancelButtonColor: '#6b7280',
-            confirmButtonText: `Ya, ${actionText}!`,
-            cancelButtonText: 'Batal'
+            confirmButtonText: `${<?= jt('yes', 'Ya') ?>}, ${actionText}!`,
+            cancelButtonText: <?= jt('btn_cancel', 'Batal') ?>
         }).then((result) => {
             if (result.isConfirmed) {
                 const fd = new FormData();
@@ -542,7 +543,7 @@
                             Swal.fire({
                                 icon: 'error',
                                 title: '<?= t('failed', 'Gagal') ?>',
-                                text: body.message || 'Gagal mengubah status jabatan.'
+                                text: body.message || <?= jt('status_fail', 'Gagal mengubah status jabatan.') ?>
                             });
                         }
                     })
@@ -550,7 +551,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: '<?= t('network_error', 'Kesalahan Jaringan') ?>',
-                            text: 'Gagal terhubung ke server.'
+                            text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
                         });
                     });
             }

@@ -36,7 +36,7 @@ class NotificationController extends BaseController
         $unreadCount   = $this->notificationService->getUnreadCount($userId);
 
         $data = [
-            'title'         => 'Kotak Masuk',
+            'title'         => t('nav_inbox', 'Kotak Masuk'),
             'notifications' => $notifications,
             'unreadCount'   => $unreadCount,
             'currentFilter' => $filter ?? 'all',

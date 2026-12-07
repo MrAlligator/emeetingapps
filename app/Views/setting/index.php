@@ -23,7 +23,7 @@
 <?php if (!empty($is_demo_lock)): ?>
     <div class="alert alert-warning border-warning-subtle d-flex align-items-center gap-2 small py-2 px-3 mb-4 rounded-3">
         <i class="ti ti-lock-star fs-5"></i>
-        <span><strong>Portfolio Demo Edition:</strong> Halaman pengaturan ditampilkan dalam mode baca (*read-only*). Penyimpanan & upload branding dikunci pada versi publik.</span>
+        <span><strong>Portfolio Demo Edition:</strong> <?= t('demo_lock_settings_banner', 'Halaman pengaturan ditampilkan dalam mode baca (read-only). Penyimpanan & upload branding dikunci pada versi publik.') ?></span>
     </div>
 <?php endif; ?>
 
@@ -163,10 +163,10 @@
                     <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                         <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2" style="font-size: 0.925rem;">
                             <i class="ti ti-database-cog text-primary fs-5"></i>
-                            <span>Daftar Parameter Konfigurasi Sistem</span>
+                            <span><?= t('setting_params_title', 'Daftar Parameter Konfigurasi Sistem') ?></span>
                         </h6>
                         <span class="badge bg-light text-secondary border px-2.5 py-1.5 small font-monospace">
-                            <?= count($settings ?? []) ?> Parameter Terdaftar
+                            <?= count($settings ?? []) ?> <?= t('setting_params_registered', 'Parameter Terdaftar') ?>
                         </span>
                     </div>
                     <div class="table-responsive">
@@ -174,10 +174,10 @@
                             <thead class="table-light">
                                 <tr>
                                     <th class="text-center" style="width: 60px;">No</th>
-                                    <th style="width: 250px;">Kunci Parameter (Setting Key)</th>
-                                    <th style="width: 220px;">Nilai Konfigurasi</th>
-                                    <th>Keterangan / Fungsi</th>
-                                    <th style="width: 180px;">Terakhir Diperbarui</th>
+                                    <th style="width: 250px;"><?= t('setting_col_key', 'Kunci Parameter (Setting Key)') ?></th>
+                                    <th style="width: 220px;"><?= t('setting_col_value', 'Nilai Konfigurasi') ?></th>
+                                    <th><?= t('setting_col_desc', 'Keterangan / Fungsi') ?></th>
+                                    <th style="width: 180px;"><?= t('setting_col_updated', 'Terakhir Diperbarui') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -196,7 +196,7 @@
                                                     <?php $isTrue = (strtolower($s['setting_value']) === 'true' || $s['setting_value'] == 1); ?>
                                                     <span class="badge <?= $isTrue ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border border-secondary-subtle' ?>">
                                                         <i class="ti <?= $isTrue ? 'ti-check' : 'ti-x' ?> me-1"></i>
-                                                        <?= $isTrue ? 'Aktif (true)' : 'Nonaktif (false)' ?>
+                                                        <?= $isTrue ? t('status_active', 'Aktif') . ' (true)' : t('status_inactive', 'Nonaktif') . ' (false)' ?>
                                                     </span>
                                                 <?php else: ?>
                                                     <span class="fw-semibold text-dark font-monospace">
@@ -216,7 +216,7 @@
                                 <?php else: ?>
                                     <tr>
                                         <td colspan="5" class="text-center py-4 text-muted">
-                                            Belum ada parameter konfigurasi yang terdaftar di database.
+                                            <?= t('setting_params_empty', 'Belum ada parameter konfigurasi yang terdaftar di database.') ?>
                                         </td>
                                     </tr>
                                 <?php endif; ?>

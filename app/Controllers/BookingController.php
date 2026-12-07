@@ -118,8 +118,8 @@ class BookingController extends BaseController
         }
 
         return $this->response->setStatusCode(403)->setBody(view('errors/demo_locked', [
-            'feature_title' => 'Cetak Slip Pintu Thermal & QR Pass',
-            'feature_desc'  => 'Modul cetak tiket konfirmasi pintu 80mm ber-QR Code dikunci pada Edisi Demo Portofolio.',
+            'feature_title' => t('demo_lock_slip_title', 'Cetak Slip Pintu Thermal & QR Pass'),
+            'feature_desc'  => t('demo_lock_slip_desc', 'Modul cetak tiket konfirmasi pintu 80mm ber-QR Code dikunci pada Edisi Demo Portofolio.'),
         ]));
     }
 

@@ -26,7 +26,7 @@ class ApiAuthFilter implements FilterInterface
                 ->setJSON([
                     'success' => false,
                     'status'  => 401,
-                    'message' => 'Token otentikasi tidak ditemukan. Harap sertakan Bearer Token pada header Authorization.',
+                    'message' => t('api_token_missing', 'Token otentikasi tidak ditemukan. Harap sertakan Bearer Token pada header Authorization.'),
                 ]);
         }
 
@@ -46,7 +46,7 @@ class ApiAuthFilter implements FilterInterface
                 ->setJSON([
                     'success' => false,
                     'status'  => 401,
-                    'message' => 'Sesi login mobile tidak valid atau telah kedaluwarsa. Silakan login kembali.',
+                    'message' => t('session_invalid', 'Sesi login mobile tidak valid atau telah kedaluwarsa. Silakan login kembali.'),
                 ]);
         }
 
@@ -60,7 +60,7 @@ class ApiAuthFilter implements FilterInterface
                 ->setJSON([
                     'success' => false,
                     'status'  => 401,
-                    'message' => 'Akun pengguna dinonaktifkan atau tidak ditemukan.',
+                    'message' => t('api_user_inactive', 'Akun pengguna dinonaktifkan atau tidak ditemukan.'),
                 ]);
         }
 

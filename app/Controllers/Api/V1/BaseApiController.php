@@ -68,7 +68,7 @@ class BaseApiController extends BaseController
             return $handler->{$method}(...$args);
         }
 
-        return $this->respondError('Modul REST API Mobile v1 dikunci pada Edisi Demo Portofolio.', 403);
+        return $this->respondError(t('demo_lock_api_desc', 'Modul REST API Mobile v1 dikunci pada Edisi Demo Portofolio.'), 403);
     }
 
     /**
@@ -79,8 +79,9 @@ class BaseApiController extends BaseController
      * @param mixed       $errors
      * @return ResponseInterface
      */
-    protected function respondError(string $message = 'Terjadi kesalahan', int $statusCode = 400, $errors = null): ResponseInterface
+    protected function respondError(?string $message = null, int $statusCode = 400, $errors = null): ResponseInterface
     {
+        $message ??= t('failed', 'Terjadi kesalahan');
         $payload = [
             'success' => false,
             'status'  => $statusCode,
@@ -97,24 +98,24 @@ class BaseApiController extends BaseController
     /**
      * Respon Unauthorized (HTTP 401)
      */
-    protected function respondUnauthorized(string $message = 'Akses tidak diizinkan. Silakan login kembali.'): ResponseInterface
+    protected function respondUnauthorized(?string $message = null): ResponseInterface
     {
-        return $this->respondError($message, 401);
+        return $this->respondError($message ?? t('session_invalid', 'Akses tidak diizinkan. Silakan login kembali.'), 401);
     }
 
     /**
      * Respon Forbidden (HTTP 403)
      */
-    protected function respondForbidden(string $message = 'Anda tidak memiliki hak akses untuk tindakan ini.'): ResponseInterface
+    protected function respondForbidden(?string $message = null): ResponseInterface
     {
-        return $this->respondError($message, 403);
+        return $this->respondError($message ?? t('error_403_note', 'Anda tidak memiliki hak akses untuk tindakan ini.'), 403);
     }
 
     /**
      * Respon Not Found (HTTP 404)
      */
-    protected function respondNotFound(string $message = 'Data yang dicari tidak ditemukan.'): ResponseInterface
+    protected function respondNotFound(?string $message = null): ResponseInterface
     {
-        return $this->respondError($message, 404);
+        return $this->respondError($message ?? t('data_not_found', 'Data yang dicari tidak ditemukan.'), 404);
     }
 }

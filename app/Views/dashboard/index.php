@@ -549,11 +549,11 @@
                                         <?= substr($tm['start_time'], 0, 5) ?> - <?= substr($tm['end_time'], 0, 5) ?> WIB
                                     </span>
                                     <?php if ($is_now): ?>
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.65rem;">BERLANGSUNG</span>
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle text-uppercase" style="font-size:0.65rem;"><?= t('meeting_status_ongoing', 'BERLANGSUNG') ?></span>
                                     <?php elseif ($is_past): ?>
-                                        <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">SELESAI</span>
+                                        <span class="badge bg-light text-secondary border text-uppercase" style="font-size:0.65rem;"><?= t('completed', 'SELESAI') ?></span>
                                     <?php else: ?>
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;">MENDATANG</span>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle text-uppercase" style="font-size:0.65rem;"><?= t('meetings_filter_upcoming', 'MENDATANG') ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <div class="fw-semibold text-dark small mb-1"><?= html_escape($tm['title']) ?></div>
@@ -568,7 +568,7 @@
                                 </div>
                                 <div class="mt-2 text-end">
                                     <button type="button" class="btn btn-link btn-sm p-0 text-primary text-decoration-none" style="font-size:0.75rem;" onclick="showMeetingDetailById(<?= $tm['id'] ?>)">
-                                        Rincian & Peserta &rarr;
+                                        <?= t('dash_details_participants', 'Rincian & Peserta') ?> &rarr;
                                     </button>
                                 </div>
                             </div>
@@ -1877,7 +1877,7 @@
                 container.innerHTML = `
                     <div class="text-center py-5 text-muted bg-light rounded border">
                         <i class="ti ti-notes-off fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                        <div class="fw-semibold text-dark small mb-1">Notulensi Belum Diisi</div>
+                        <div class="fw-semibold text-dark small mb-1">${escapeHtml(<?= jt('notulen_empty_title', 'Notulensi Belum Diisi') ?>)}</div>
                         <div class="small text-secondary px-3" style="font-size:0.785rem;">
                             ${useNote}     
                         </div>
@@ -1942,7 +1942,7 @@
             .catch(err => {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="ti ti-check me-1"></i>Simpan Notulensi';
+                    btn.innerHTML = `<i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('save_notulen_btn', 'Simpan Notulensi') ?>)}`;
                 }
                 console.error('Error submitting notulensi:', err);
                 Swal.fire({
@@ -2024,7 +2024,7 @@
 
             if (canDelete) {
                 actionBtns += `
-                    <button type="button" class="btn btn-light btn-sm text-danger py-0 px-1 ms-1" title="Hapus task" onclick="deleteModalTask(${t.id})">
+                    <button type="button" class="btn btn-light btn-sm text-danger py-0 px-1 ms-1" title="${escapeHtml(<?= jt('delete_task_conf', 'Hapus Task?') ?>)}" onclick="deleteModalTask(${t.id})">
                         <i class="ti ti-trash"></i>
                     </button>
                 `;
@@ -2316,7 +2316,7 @@
         if (cAvail) cAvail.textContent = data.available_rooms_count;
 
         const cTotal = document.getElementById('counterTotalActiveRooms');
-        if (cTotal) cTotal.textContent = '/ ' + data.total_active_rooms + ' ruangan';
+        if (cTotal) cTotal.textContent = '/ ' + data.total_active_rooms + ' ' + <?= jt('dash_room_unit', 'ruangan') ?>;
 
         const cOcc = document.getElementById('counterOccupiedRooms');
         if (cOcc) cOcc.textContent = data.occupied_rooms_count;
@@ -2351,17 +2351,17 @@
                         actionBtn = `
                             <div class="d-flex gap-1">
                                 <button type="button" class="btn btn-light btn-sm flex-grow-1 text-secondary border" onclick="showMeetingDetailById(${cur.id})">
-                                    Rincian Sesi
+                                    ${escapeHtml(<?= jt('dash_btn_session_details', 'Rincian Sesi') ?>)}
                                 </button>
-                                <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="Selesaikan rapat ini sekarang agar ruangan bebas" data-title="${escapeHtml(cur.title)}" onclick="finishMeetingEarly(${parseInt(cur.id, 10)}, this.dataset.title)">
-                                    <i class="ti ti-player-stop"></i> Selesai
+                                <button type="button" class="btn btn-outline-danger btn-sm px-2 d-inline-flex align-items-center gap-1" title="${escapeHtml(<?= jt('dash_btn_finish', 'Selesai') ?>)}" data-title="${escapeHtml(cur.title)}" onclick="finishMeetingEarly(${parseInt(cur.id, 10)}, this.dataset.title)">
+                                    <i class="ti ti-player-stop"></i> ${escapeHtml(<?= jt('dash_btn_finish', 'Selesai') ?>)}
                                 </button>
                             </div>
                         `;
                     } else {
                         actionBtn = `
                             <button type="button" class="btn btn-light btn-sm w-100 text-secondary border" onclick="showMeetingDetailById(${cur.id})">
-                                Rincian Sesi
+                                ${escapeHtml(<?= jt('dash_btn_session_details', 'Rincian Sesi') ?>)}
                             </button>
                         `;
                     }
@@ -2370,16 +2370,16 @@
                     if (nxt) {
                         nextInfo = `
                             <div class="text-dark small" style="font-size:0.775rem;">
-                                Kosong hingga: <strong>${escapeHtml((nxt.start_time || '').substring(0, 5))} WIB</strong>
+                                ${escapeHtml(<?= jt('dash_vacant_until', 'Kosong hingga:') ?>)} <strong>${escapeHtml((nxt.start_time || '').substring(0, 5))} WIB</strong>
                             </div>
                             <div class="text-secondary text-truncate small mt-1" style="font-size:0.725rem;">
-                                Agenda: ${escapeHtml(nxt.title)}
+                                ${escapeHtml(<?= jt('dash_agenda_prefix', 'Agenda:') ?>)} ${escapeHtml(nxt.title)}
                             </div>
                         `;
                     } else {
                         nextInfo = `
                             <div class="text-secondary small" style="font-size:0.775rem;">
-                                Bebas digunakan sepanjang hari ini.
+                                ${escapeHtml(<?= jt('dash_available_all_day', 'Bebas digunakan sepanjang hari ini.') ?>)}
                             </div>
                         `;
                     }
@@ -2387,16 +2387,16 @@
                     statusBody = `
                         <div class="room-status-chip available mb-2">
                             <span class="status-dot"></span>
-                            <span>Tersedia Sekarang</span>
+                            <span>${escapeHtml(<?= jt('dash_available_now', 'Tersedia Sekarang') ?>)}</span>
                         </div>
                         ${nextInfo}
                     `;
 
                     actionBtn = canCreateBooking ? `
                         <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-medium d-inline-flex align-items-center justify-content-center gap-1" onclick="quickBookRoom(${r.id})">
-                            <i class="ti ti-plus"></i> Pakai Sekarang
+                            <i class="ti ti-plus"></i> ${escapeHtml(<?= jt('dash_btn_book_now', 'Pakai Sekarang') ?>)}
                         </button>
-                    ` : '<span class="text-muted small d-block text-center">Tersedia Sekarang</span>';
+                    ` : `<span class="text-muted small d-block text-center">${escapeHtml(<?= jt('dash_available_now', 'Tersedia Sekarang') ?>)}</span>`;
                 }
 
                 const branchBadge = r.branch_name ? `<span class="badge bg-light text-secondary border" style="font-size:0.65rem;">${escapeHtml(r.branch_name)}</span>` : '';
@@ -2412,10 +2412,10 @@
                                             ${branchBadge}
                                         </div>
                                         <div class="text-secondary small mt-1" style="font-size:0.75rem;">
-                                            <i class="ti ti-users me-1"></i>${parseInt(r.capacity)} orang &bull; ${escapeHtml(r.floor)}
+                                            <i class="ti ti-users me-1"></i>${parseInt(r.capacity)} ${escapeHtml(<?= jt('dash_people_unit', 'orang') ?>)} &bull; ${escapeHtml(r.floor)}
                                         </div>
                                     </div>
-                                    <span class="room-color-dot" style="background-color: ${escapeHtml(r.color_code || '#2563eb')}; width: 10px; height: 10px; border: 1px solid rgba(0,0,0,0.1);" title="Warna Identifikasi Ruangan"></span>
+                                    <span class="room-color-dot" style="background-color: ${escapeHtml(r.color_code || '#2563eb')}; width: 10px; height: 10px; border: 1px solid rgba(0,0,0,0.1);" title="${escapeHtml(<?= jt('dash_room_color', 'Warna Identifikasi Ruangan') ?>)}"></span>
                                 </div>
 
                                 <div class="my-3">
@@ -2437,16 +2437,16 @@
         const timelineContainer = document.getElementById('todayTimelineContainer');
         const badgeCount = document.getElementById('todayMeetingCountBadge');
         if (timelineContainer && Array.isArray(data.today_meetings)) {
-            if (badgeCount) badgeCount.textContent = data.today_meetings.length + ' Sesi';
+            if (badgeCount) badgeCount.textContent = data.today_meetings.length + ' ' + <?= jt('dash_session_unit', 'Sesi') ?>;
 
             if (data.today_meetings.length === 0) {
                 timelineContainer.innerHTML = `
                     <div class="py-5 text-center">
                         <div class="text-muted mb-2 fs-2"><i class="ti ti-calendar-off"></i></div>
-                        <div class="fw-semibold text-dark small mb-1">Tidak Ada Jadwal Rapat Hari Ini</div>
-                        <p class="text-secondary small mb-3" style="font-size:0.75rem;">Seluruh ruangan bebas digunakan untuk hari ini.</p>
+                        <div class="fw-semibold text-dark small mb-1">${escapeHtml(<?= jt('dash_no_meetings_today', 'Tidak Ada Jadwal Rapat Hari Ini') ?>)}</div>
+                        <p class="text-secondary small mb-3" style="font-size:0.75rem;">${escapeHtml(<?= jt('dash_all_rooms_free', 'Seluruh ruangan bebas digunakan untuk hari ini.') ?>)}</p>
                         <button type="button" class="btn btn-outline-primary btn-sm" onclick="openBookingModal()">
-                            <i class="ti ti-plus me-1"></i> Buat Rapat Baru
+                            <i class="ti ti-plus me-1"></i> ${escapeHtml(<?= jt('dash_create_meeting', 'Buat Rapat Baru') ?>)}
                         </button>
                     </div>
                 `;
@@ -2459,11 +2459,11 @@
 
                     let badgeState = '';
                     if (isNow) {
-                        badgeState = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.65rem;">BERLANGSUNG</span>';
+                        badgeState = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle text-uppercase" style="font-size:0.65rem;">${escapeHtml(<?= jt('meeting_status_ongoing', 'BERLANGSUNG') ?>)}</span>`;
                     } else if (isPast) {
-                        badgeState = '<span class="badge bg-light text-secondary border" style="font-size:0.65rem;">SELESAI</span>';
+                        badgeState = `<span class="badge bg-light text-secondary border text-uppercase" style="font-size:0.65rem;">${escapeHtml(<?= jt('completed', 'SELESAI') ?>)}</span>`;
                     } else {
-                        badgeState = '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;">MENDATANG</span>';
+                        badgeState = `<span class="badge bg-success-subtle text-success border border-success-subtle text-uppercase" style="font-size:0.65rem;">${escapeHtml(<?= jt('meetings_filter_upcoming', 'MENDATANG') ?>)}</span>`;
                     }
 
                     const branchSpan = tm.branch_name ? `<span class="badge bg-light text-secondary border ms-1" style="font-size:0.625rem;">${escapeHtml(tm.branch_name)}</span>` : '';
@@ -2487,7 +2487,7 @@
                             </div>
                             <div class="mt-2 text-end">
                                 <button type="button" class="btn btn-link btn-sm p-0 text-primary text-decoration-none" style="font-size:0.75rem;" onclick="showMeetingDetailById(${tm.id})">
-                                    Rincian & Peserta &rarr;
+                                    ${escapeHtml(<?= jt('dash_details_participants', 'Rincian & Peserta') ?>)} &rarr;
                                 </button>
                             </div>
                         </div>

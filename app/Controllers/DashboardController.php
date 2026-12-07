@@ -250,7 +250,7 @@ class DashboardController extends BaseController
             $seconds = $throttler->getTokentime();
             return $this->response->setStatusCode(429)->setJSON([
                 'success' => false,
-                'message' => "Terlalu banyak aktivitas pemesanan dari jaringan ini. Silakan tunggu {$seconds} detik.",
+                'message' => str_replace('___', (string) $seconds, t('throttle_booking_ip', 'Terlalu banyak aktivitas pemesanan dari jaringan ini. Silakan tunggu ___ detik.')),
             ]);
         }
 
@@ -260,7 +260,7 @@ class DashboardController extends BaseController
             $seconds = $throttler->getTokentime();
             return $this->response->setStatusCode(429)->setJSON([
                 'success' => false,
-                'message' => "Terlalu banyak permintaan pemesanan. Silakan tunggu {$seconds} detik.",
+                'message' => str_replace('___', (string) $seconds, t('throttle_booking_user', 'Terlalu banyak permintaan pemesanan. Silakan tunggu ___ detik.')),
             ]);
         }
 

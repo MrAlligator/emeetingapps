@@ -45,7 +45,7 @@
         const diffInDays = Math.floor(diffInHours / 24);
         if (diffInDays === 1) return i18n.yesterday;
         if (diffInDays < 7) return `${diffInDays} ${i18n.days_ago}`;
-        return past.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        return past.toLocaleDateString(i18n.locale || 'id-ID', { day: 'numeric', month: 'short' });
     }
 
     // Helper: get icon & badge style per type
@@ -116,7 +116,7 @@
         const headerUnreadTag = document.getElementById('topbarHeaderUnreadTag');
         if (headerUnreadTag) {
             if (num > 0) {
-                headerUnreadTag.textContent = `${num > 99 ? '99+' : num} baru`;
+                headerUnreadTag.textContent = `${num > 99 ? '99+' : num} ${i18n.new_unit || 'baru'}`;
                 headerUnreadTag.classList.remove('d-none');
             } else {
                 headerUnreadTag.classList.add('d-none');

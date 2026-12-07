@@ -25,7 +25,7 @@ class SettingController extends BaseController
         $settingsMap = $this->settingModel->getAllKeyValue();
 
         $data = [
-            'title'        => 'Pengaturan Sistem',
+            'title'        => t('nav_sys_setting', 'Pengaturan Sistem'),
             'settings'     => $allSettings,
             'settings_map' => $settingsMap,
             'is_demo_lock' => !class_exists(\App\Enterprise\SettingManager::class),
@@ -52,7 +52,7 @@ class SettingController extends BaseController
 
         return $this->response->setJSON([
             'success' => false,
-            'message' => 'Simpan pengaturan & custom branding dikunci pada Edisi Demo Portofolio.',
+            'message' => t('demo_lock_settings_save', 'Simpan pengaturan & custom branding dikunci pada Edisi Demo Portofolio.'),
         ]);
     }
 }

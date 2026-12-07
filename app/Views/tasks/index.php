@@ -180,7 +180,7 @@
             <!-- Load More Button -->
             <div id="taskCardsMobileLoadMore" class="d-none text-center pt-2 pb-4">
                 <button type="button" class="btn btn-light border text-secondary px-4 py-2 rounded-pill shadow-xs w-100 fw-semibold" style="font-size: 0.85rem;" onclick="loadMoreMobileTasks()">
-                    <i class="ti ti-chevron-down me-1"></i> <span id="taskLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i> <span id="taskLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -214,12 +214,12 @@
 
                     renderTasksTable();
                 } else {
-                    showErrorTable(res.message || 'Gagal mengambil data tugas.');
+                    showErrorTable(res.message || <?= jt('task_load_failed', 'Gagal mengambil data tugas.') ?>);
                 }
             })
             .catch(err => {
                 console.error('Error fetching tasks:', err);
-                showErrorTable('Terjadi gangguan saat memuat data dari server.');
+                showErrorTable(<?= jt('failed_connection', 'Terjadi gangguan saat memuat data dari server.') ?>);
             });
     }
 
@@ -511,7 +511,7 @@
             if (totalAvailable > mobileTaskLimit) {
                 loadMoreBox.classList.remove('d-none');
                 if (loadMoreText) {
-                    loadMoreText.textContent = `Muat Lebih Banyak (${items.length} dari ${totalAvailable} data)`;
+                    loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${items.length} / ${totalAvailable})`;
                 }
             } else {
                 loadMoreBox.classList.add('d-none');
@@ -570,7 +570,7 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Gagal',
+                        title: <?= jt('failed', 'Gagal') ?>,
                         text: res.message
                     });
                 }
@@ -599,7 +599,7 @@
         if (!dateStr) return '-';
         const parts = dateStr.split('-');
         if (parts.length !== 3) return dateStr;
-        const isEn = '<?= ($current_lang ?? "indonesian") === "english" ? "1" : "0" ?>' === '1';
+        const isEn = <?= (session('lang') === 'en') ? 'true' : 'false' ?>;
         const months = isEn ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         const m = parseInt(parts[1], 10) - 1;
         return parts[2] + ' ' + (months[m] || parts[1]) + ' ' + parts[0];

@@ -126,7 +126,7 @@ class UserController extends BaseController
         if (!$actorIsSuperadmin && is_superadmin_role($role)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Akses ditolak: Hanya Superadmin yang dapat menetapkan hak akses Superadmin.',
+                'message' => t('superadmin_assign_denied', 'Akses ditolak: Hanya Superadmin yang dapat menetapkan hak akses Superadmin.'),
             ]);
         }
 
@@ -134,7 +134,7 @@ class UserController extends BaseController
         if ($id && !$targetUser) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
-                'message' => 'Pengguna tidak ditemukan.',
+                'message' => t('user_not_found', 'Pengguna tidak ditemukan.'),
             ]);
         }
 
@@ -142,7 +142,7 @@ class UserController extends BaseController
         if ($targetUser && !$actorIsSuperadmin && is_superadmin_role($targetUser['role'] ?? null)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk mengubah akun Superadmin.',
+                'message' => t('superadmin_edit_denied', 'Akses ditolak: Anda tidak memiliki wewenang untuk mengubah akun Superadmin.'),
             ]);
         }
 
@@ -259,7 +259,7 @@ class UserController extends BaseController
         if ($targetUser && !is_superadmin_role() && is_superadmin_role($targetUser['role'] ?? null)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk menonaktifkan akun Superadmin.',
+                'message' => t('superadmin_toggle_denied', 'Akses ditolak: Anda tidak memiliki wewenang untuk menonaktifkan akun Superadmin.'),
             ]);
         }
 
@@ -307,7 +307,7 @@ class UserController extends BaseController
         if ($targetUser && !is_superadmin_role() && is_superadmin_role($targetUser['role'] ?? null)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'status'  => 'error',
-                'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk mereset password akun Superadmin.',
+                'message' => t('superadmin_reset_denied', 'Akses ditolak: Anda tidak memiliki wewenang untuk mereset password akun Superadmin.'),
             ]);
         }
 

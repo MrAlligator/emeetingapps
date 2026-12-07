@@ -53,6 +53,16 @@ if (! function_exists('t')) {
     }
 }
 
+if (! function_exists('jt')) {
+    /**
+     * Mengembalikan string terjemahan t() yang sudah di-encode JSON secara aman untuk blok <script> JS
+     */
+    function jt(string $key, ?string $default = null): string
+    {
+        return (string) json_encode(t($key, $default), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+    }
+}
+
 if (! function_exists('config_item')) {
     /**
      * Returns the specified config item

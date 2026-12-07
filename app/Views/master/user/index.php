@@ -144,7 +144,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchUserInput" autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchUserInput" placeholder="<?= esc(t('dt_search_placeholder', 'Cari pengguna...')) ?>" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchUserClear" onclick="clearMobileUserSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -179,7 +179,7 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label for="userFullName" class="form-label small fw-semibold"><?= t('profile_fullname', 'Nama Lengkap') ?> <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="userFullName" name="full_name" required placeholder="Contoh: Budi Pratama, S.Kom">
+                            <input type="text" class="form-control" id="userFullName" name="full_name" required placeholder="<?= esc(t('users_fullname_placeholder', 'Contoh: Budi Pratama, S.Kom')) ?>">
                         </div>
                         <div class="col-md-6">
                             <label for="userEmail" class="form-label small fw-semibold"><?= t('profile_email', 'Alamat Email') ?> <span class="text-danger">*</span></label>
@@ -282,7 +282,7 @@
                     </p>
                     <div class="mb-3">
                         <label for="newPasswordInput" class="form-label small fw-semibold"><?= t('reset_password_new', 'Password Baru') ?> <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" id="newPasswordInput" name="new_password" required minlength="8" placeholder="Minimal 8 karakter">
+                        <input type="password" class="form-control" id="newPasswordInput" name="new_password" required minlength="8" placeholder="<?= esc(t('profile_password_cnt', 'Minimal 8 karakter')) ?>">
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light">
@@ -396,7 +396,7 @@
                 {
                     data: 'position_name',
                     render: function(data) {
-                        return data ? `<span class="fw-medium text-dark small">${escapeHtml(data)}</span>` : `<span class="text-muted small fst-italic">Belum diatur</span>`;
+                        return data ? `<span class="fw-medium text-dark small">${escapeHtml(data)}</span>` : `<span class="text-muted small fst-italic">${escapeHtml(<?= jt('not_set', 'Belum diatur') ?>)}</span>`;
                     }
                 },
                 {
@@ -419,11 +419,11 @@
                         const isActive = (data === true || data === 't' || data === 1 || data === '1');
                         if (isActive) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.7rem;">
-                                <i class="ti ti-check me-1"></i>Aktif
+                                <i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('status_active', 'Aktif') ?>)}
                             </span>`;
                         } else {
                             return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.7rem;">
-                                <i class="ti ti-x me-1"></i>Nonaktif
+                                <i class="ti ti-x me-1"></i>${escapeHtml(<?= jt('status_inactive', 'Nonaktif') ?>)}
                             </span>`;
                         }
                     }
@@ -437,16 +437,16 @@
                         const allowUpdate = canUpdateUser && (actorIsSuperadmin || !targetIsSuper);
                         const allowDelete = canDeleteUser && (actorIsSuperadmin || !targetIsSuper);
                         const isActive = (row.is_active === true || row.is_active === 't' || row.is_active === 1 || row.is_active === '1');
-                        const toggleTitle = isActive ? 'Nonaktifkan akun' : 'Aktifkan akun';
+                        const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
 
                         const btns = [];
                         if (allowUpdate) {
-                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit pengguna" onclick="openEditUserModal(${row.id})">
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="${escapeHtml(<?= jt('users_edit_title', 'Ubah Data Pengguna') ?>)}" onclick="openEditUserModal(${row.id})">
                                 <i class="ti ti-edit"></i>
                             </button>`);
-                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset password" onclick="openResetPasswordModal(${row.id})">
+                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="${escapeHtml(<?= jt('reset_password', 'Reset Password') ?>)}" onclick="openResetPasswordModal(${row.id})">
                                 <i class="ti ti-key"></i>
                             </button>`);
                         }
@@ -521,8 +521,8 @@
 
             const isActive = (row.is_active === true || row.is_active === 't' || row.is_active === 1 || row.is_active === '1');
             const statusBadge = isActive ?
-                `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.7rem;"><i class="ti ti-check me-1"></i>Aktif</span>` :
-                `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.7rem;"><i class="ti ti-x me-1"></i>Nonaktif</span>`;
+                `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.7rem;"><i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('status_active', 'Aktif') ?>)}</span>` :
+                `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.7rem;"><i class="ti ti-x me-1"></i>${escapeHtml(<?= jt('status_inactive', 'Nonaktif') ?>)}</span>`;
 
             const rid = parseInt(row.role, 10);
             const rLabel = escapeHtml((userRoleNameMap[rid] || 'EMPLOYEE').toUpperCase());
@@ -570,9 +570,9 @@
                         ${allowUpdate ? `
                         <button type="button" class="btn btn-outline-primary btn-sm py-1 px-3 d-inline-flex align-items-center gap-1" onclick="openEditUserModal(${row.id})">
                             <i class="ti ti-edit"></i>
-                            <span>Edit</span>
+                            <span>${escapeHtml(<?= jt('btn_edit', 'Ubah') ?>)}</span>
                         </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset password" onclick="openResetPasswordModal(${row.id})">
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="${escapeHtml(<?= jt('reset_password', 'Reset Password') ?>)}" onclick="openResetPasswordModal(${row.id})">
                             <i class="ti ti-key"></i>
                         </button>` : ''}
                         ${allowDelete ? `
@@ -590,7 +590,7 @@
         if (loadMoreWrapper && loadMoreText) {
             if (allFilteredUsers.length > mobileUserLimit) {
                 loadMoreWrapper.classList.remove('d-none');
-                loadMoreText.textContent = `Muat Lebih Banyak (${visibleItems.length} dari ${allFilteredUsers.length} pengguna)`;
+                loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${visibleItems.length} / ${allFilteredUsers.length})`;
             } else {
                 loadMoreWrapper.classList.add('d-none');
             }

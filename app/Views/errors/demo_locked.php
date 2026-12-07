@@ -42,17 +42,17 @@
             </span>
         </div>
         <h1 class="h4 fw-bold text-dark mb-2 mt-1">
-            <?= esc($feature_title ?? 'Fitur Enterprise Terkunci') ?>
+            <?= esc($feature_title ?? t('demo_lock_default_title', 'Fitur Enterprise Terkunci')) ?>
         </h1>
         <p class="text-secondary small mb-4" style="line-height: 1.65;">
-            <?= esc($feature_desc ?? 'Modul ini merupakan fitur tambahan (Full / Enterprise Edition) yang tidak disertakan pada repositori portofolio publik.') ?>
+            <?= esc($feature_desc ?? t('demo_lock_default_desc', 'Modul ini merupakan fitur tambahan (Full / Enterprise Edition) yang tidak disertakan pada repositori portofolio publik.')) ?>
         </p>
         <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
             <a href="<?= site_url('dashboard') ?>" class="btn btn-primary px-4">
-                <i class="ti ti-layout-dashboard me-1"></i> Ke Dashboard
+                <i class="ti ti-layout-dashboard me-1"></i> <?= t('btn_to_dashboard', 'Ke Dashboard') ?>
             </a>
             <button type="button" class="btn btn-outline-secondary px-4" onclick="window.history.length > 1 ? window.history.back() : window.close()">
-                Kembali
+                <?= t('btn_back', 'Kembali') ?>
             </button>
         </div>
     </div>

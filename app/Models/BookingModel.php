@@ -266,7 +266,7 @@ class BookingModel extends Model
         $db->transComplete();
 
         if ($db->transStatus() === false) {
-            return ['success' => false, 'message' => 'Gagal menyimpan data rapat.'];
+            return ['success' => false, 'message' => t('failed_save', 'Gagal menyimpan data rapat.')];
         }
 
         return ['success' => true, 'booking_id' => $bookingId];

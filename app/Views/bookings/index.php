@@ -152,7 +152,7 @@
                 </div>
             </div>
             <div class="ms-auto">
-                <button type="button" class="btn btn-light btn-sm text-secondary border rounded-3 px-3 py-1 d-inline-flex align-items-center gap-1" id="btnResetFilter" onclick="resetAllFilters()" title="Reset semua filter ke awal">
+                <button type="button" class="btn btn-light btn-sm text-secondary border rounded-3 px-3 py-1 d-inline-flex align-items-center gap-1" id="btnResetFilter" onclick="resetAllFilters()" title="<?= esc(t('meetings_filter_reset_hint', 'Reset semua filter ke awal')) ?>">
                     <i class="ti ti-rotate-2"></i>
                     <span><?= t('meetings_filter_reset') ?></span>
                 </button>
@@ -205,7 +205,7 @@
             <!-- Load More Button -->
             <div id="myBookingsCardsMobileLoadMore" class="d-none text-center pt-2 pb-4">
                 <button type="button" class="btn btn-light border text-secondary px-4 py-2 rounded-pill shadow-xs w-100 fw-semibold" style="font-size: 0.85rem;" onclick="loadMoreMobileBookings()">
-                    <i class="ti ti-chevron-down me-1"></i> <span id="myBookingsLoadMoreText">Muat Lebih Banyak</span>
+                    <i class="ti ti-chevron-down me-1"></i> <span id="myBookingsLoadMoreText"><?= t('load_more', 'Muat Lebih Banyak') ?></span>
                 </button>
             </div>
         </div>
@@ -548,7 +548,7 @@
                             </button>`);
 
                             if (canPrintSlip) {
-                                btns.push(`<a href="<?= site_url('my-bookings/print/') ?>${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 shadow-2xs" title="Cetak Slip Pintu (Sticky Note)">
+                                btns.push(`<a href="<?= site_url('my-bookings/print/') ?>${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 shadow-2xs" title="${escapeHtml(<?= jt('print_door_pass', 'Cetak Slip Pintu') ?>)}">
                                     <i class="ti ti-printer"></i> <span>Slip</span>
                                 </a>`);
                             }
@@ -684,7 +684,7 @@
                 </button>`);
 
                 if (canPrintSlip) {
-                    btns.push(`<a href="<?= site_url('my-bookings/print/') ?>${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size: 0.775rem;" title="Cetak Slip Pintu">
+                    btns.push(`<a href="<?= site_url('my-bookings/print/') ?>${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size: 0.775rem;" title="${escapeHtml(<?= jt('print_door_pass', 'Cetak Slip Pintu') ?>)}">
                         <i class="ti ti-printer"></i> <span>Slip</span>
                     </a>`);
                 }
@@ -768,7 +768,7 @@
             if (totalAvailable > mobileBookingLimit) {
                 loadMoreBox.classList.remove('d-none');
                 if (loadMoreText) {
-                    loadMoreText.textContent = `Muat Lebih Banyak (${items.length} dari ${totalAvailable} data)`;
+                    loadMoreText.textContent = `${<?= jt('load_more', 'Muat Lebih Banyak') ?>} (${items.length} / ${totalAvailable})`;
                 }
             } else {
                 loadMoreBox.classList.add('d-none');
@@ -878,7 +878,7 @@
                     .then(res => res.json())
                     .then(data => {
                         btnSubmit.disabled = false;
-                        btnSubmit.textContent = 'Ya, Batalkan Rapat';
+                        btnSubmit.textContent = <?= jt('cancel_modal_btn_submit', 'Ya, Batalkan Rapat') ?>;
 
                         if (data.success) {
                             const modalEl = document.getElementById('cancelModal');
@@ -897,7 +897,7 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal Membatalkan',
+                                title: <?= jt('cancel_failed_title', 'Gagal Membatalkan') ?>,
                                 text: data.message,
                                 confirmButtonColor: '#1e3a8a'
                             });
@@ -905,12 +905,12 @@
                     })
                     .catch(err => {
                         btnSubmit.disabled = false;
-                        btnSubmit.textContent = 'Ya, Batalkan Rapat';
+                        btnSubmit.textContent = <?= jt('cancel_modal_btn_submit', 'Ya, Batalkan Rapat') ?>;
                         console.error('Error cancelling booking:', err);
                         Swal.fire({
                             icon: 'error',
-                            title: 'Kesalahan Sistem',
-                            text: 'Terjadi kesalahan saat menghubungi server.',
+                            title: <?= jt('system_fail', 'Kesalahan Sistem') ?>,
+                            text: <?= jt('failed_connection', 'Terjadi kesalahan saat menghubungi server.') ?>,
                             confirmButtonColor: '#1e3a8a'
                         });
                     });
@@ -922,7 +922,7 @@
         if (!dateStr) return '-';
         const parts = dateStr.split('-');
         if (parts.length !== 3) return dateStr;
-        const isEnglish = '<?= ($current_lang ?? "indonesian") === "english" ? "1" : "0" ?>' === '1';
+        const isEnglish = <?= (session('lang') === 'en') ? 'true' : 'false' ?>;
         const months = isEnglish ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         const d = parseInt(parts[2], 10);
         const m = parseInt(parts[1], 10) - 1;
@@ -969,7 +969,7 @@
         container.innerHTML = `
             <div class="text-center py-4 text-muted">
                 <div class="spinner-border spinner-border-sm text-primary me-2"></div>
-                Memuat data action items...
+                ${escapeHtml(<?= jt('loading_task', 'Memuat daftar tugas...') ?>)}
             </div>
         `;
 
@@ -985,7 +985,7 @@
                     populateMeetingTaskAssignees(res.assignees || []);
                     renderMeetingTasks(res.tasks || [], res.can_manage);
                 } else {
-                    container.innerHTML = `<div class="alert alert-danger py-2 small">${escapeHtml(res.message || 'Gagal memuat tugas.')}</div>`;
+                    container.innerHTML = `<div class="alert alert-danger py-2 small">${escapeHtml(res.message || <?= jt('task_load_failed', 'Gagal memuat tugas.') ?>)}</div>`;
                 }
             })
             .catch(err => {
@@ -996,7 +996,7 @@
 
     function populateMeetingTaskAssignees(assignees) {
         const select = document.getElementById('taskAssigneeSelect');
-        select.innerHTML = '<option value="" disabled selected>-- Pilih Peserta PIC --</option>';
+        select.innerHTML = `<option value="" disabled selected>-- ${escapeHtml(<?= jt('tasks_select_pic', 'Pilih Peserta PIC') ?>)} --</option>`;
         if (Array.isArray(assignees)) {
             assignees.forEach(a => {
                 select.innerHTML += `<option value="${a.id}">${escapeHtml(a.full_name)} (${escapeHtml(a.department || '-')})</option>`;
@@ -1057,7 +1057,7 @@
 
             if (canDel) {
                 actionBtns += `
-                    <button type="button" class="btn btn-light btn-sm text-danger py-0 px-1 ms-1" title="Hapus task" onclick="deleteMeetingTask(${t.id})">
+                    <button type="button" class="btn btn-light btn-sm text-danger py-0 px-1 ms-1" title="${escapeHtml(<?= jt('delete_task_conf', 'Hapus Task?') ?>)}" onclick="deleteMeetingTask(${t.id})">
                         <i class="ti ti-trash"></i>
                     </button>
                 `;
@@ -1133,8 +1133,8 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Gagal Menambah Task',
-                        text: res.message || '<?= t('validation_alert') ?>'
+                        title: <?= jt('task_add_failed', 'Gagal Menambah Task') ?>,
+                        text: res.message || <?= jt('validation_alert') ?>
                     });
                 }
             })
@@ -1169,8 +1169,8 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Gagal',
-                        text: res.message || '<?= t('status_fail') ?>'
+                        title: <?= jt('failed', 'Gagal') ?>,
+                        text: res.message || <?= jt('status_fail') ?>
                     });
                 }
             })
@@ -1179,14 +1179,14 @@
 
     function deleteMeetingTask(taskId) {
         Swal.fire({
-            title: 'Hapus Action Item?',
-            text: '<?= t('delete_task_alert') ?>',
+            title: <?= jt('delete_task_conf', 'Hapus Task?') ?>,
+            text: <?= jt('delete_task_alert') ?>,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
             cancelButtonColor: '#64748b',
-            confirmButtonText: '<?= 'delete' ?>',
-            cancelButtonText: '<?= t('cancel') ?>'
+            confirmButtonText: <?= jt('btn_delete', 'Hapus') ?>,
+            cancelButtonText: <?= jt('cancel', 'Batal') ?>
         }).then((result) => {
             if (result.isConfirmed) {
                 const formData = new FormData();
@@ -1206,8 +1206,8 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal Menghapus',
-                                text: res.message || '<?= t('task_fail') ?>'
+                                title: <?= jt('task_fail', 'Gagal Menghapus') ?>,
+                                text: res.message || <?= jt('task_fail') ?>
                             });
                         }
                     })
@@ -1555,8 +1555,8 @@
                         } else {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal',
-                                text: res.message || 'Gagal menyelesaikan rapat.'
+                                title: <?= jt('failed', 'Gagal') ?>,
+                                text: res.message || <?= jt('meeting_close_failed', 'Gagal menyelesaikan rapat.') ?>
                             });
                         }
                     })

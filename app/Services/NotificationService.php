@@ -24,13 +24,13 @@ class NotificationService
         }
 
         $now = date('Y-m-d H:i:s');
-        $title = 'Undangan Rapat: ' . ($bookingData['title'] ?? 'Rapat Baru');
+        $title = t('notif_invite_title_prefix', 'Undangan Rapat:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat Baru'));
         $message = sprintf(
-            'Anda diundang ke rapat "%s" pada %s jam %s di %s.',
-            $bookingData['title'] ?? 'Rapat',
+            t('notif_invite_body_tpl', 'Anda diundang ke rapat "%s" pada %s jam %s di %s.'),
+            $bookingData['title'] ?? 'Meeting',
             $bookingData['meeting_date'] ?? date('Y-m-d'),
             substr($bookingData['start_time'] ?? '00:00', 0, 5),
-            $bookingData['room_name'] ?? 'Ruang Rapat'
+            $bookingData['room_name'] ?? t('rooms_title', 'Ruang Rapat')
         );
 
         $metadata = json_encode([
@@ -79,10 +79,10 @@ class NotificationService
         }
 
         $now = date('Y-m-d H:i:s');
-        $notifTitle = 'Rapat Dibatalkan: ' . $title;
-        $message = 'Rapat "' . $title . '" telah dibatalkan.';
+        $notifTitle = t('notif_cancel_title_prefix', 'Rapat Dibatalkan:') . ' ' . $title;
+        $message = sprintf(t('notif_cancel_body_tpl', 'Rapat "%s" telah dibatalkan.'), $title);
         if (!empty($reason)) {
-            $message .= ' Alasan: ' . $reason;
+            $message .= ' ' . t('reason', 'Alasan') . ': ' . $reason;
         }
 
         $metadata = json_encode([
@@ -121,9 +121,9 @@ class NotificationService
     public function notifyTaskAssigned(int $taskId, int $assignedToUserId, string $taskTitle, ?string $dueDate, string $meetingTitle, int $bookingId): bool
     {
         $now = date('Y-m-d H:i:s');
-        $title = 'Tugas Baru: ' . $taskTitle;
-        $dueStr = !empty($dueDate) ? ' (Tenggat: ' . $dueDate . ')' : '';
-        $message = sprintf('Anda ditugaskan: "%s"%s dari rapat "%s".', $taskTitle, $dueStr, $meetingTitle);
+        $title = t('new_task', 'Tugas Baru') . ': ' . $taskTitle;
+        $dueStr = !empty($dueDate) ? ' (' . t('deadline', 'Tenggat') . ': ' . $dueDate . ')' : '';
+        $message = sprintf(t('notif_task_body_tpl', 'Anda ditugaskan: "%s"%s dari rapat "%s".'), $taskTitle, $dueStr, $meetingTitle);
 
         $metadata = json_encode([
             'task_title'    => $taskTitle,
@@ -157,8 +157,8 @@ class NotificationService
         }
 
         $now = date('Y-m-d H:i:s');
-        $title = 'Notulensi Diterbitkan: ' . $meetingTitle;
-        $message = 'Hasil dan notulensi untuk rapat "' . $meetingTitle . '" telah resmi diterbitkan.';
+        $title = t('notif_minutes_title_prefix', 'Notulensi Diterbitkan:') . ' ' . $meetingTitle;
+        $message = sprintf(t('notif_minutes_body_tpl', 'Hasil dan notulensi untuk rapat "%s" telah resmi diterbitkan.'), $meetingTitle);
 
         $metadata = json_encode([
             'meeting_title' => $meetingTitle,

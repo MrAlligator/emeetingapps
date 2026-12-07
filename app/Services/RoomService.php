@@ -52,7 +52,7 @@ class RoomService
         if (empty($data['name']) || empty($data['code']) || empty($data['floor'])) {
             return [
                 'success' => false,
-                'message' => 'Nama ruangan, kode, dan lantai wajib diisi.',
+                'message' => t('room_required_fields', 'Nama ruangan, kode, dan lantai wajib diisi.'),
             ];
         }
 
@@ -63,7 +63,7 @@ class RoomService
         if ($existing) {
             return [
                 'success' => false,
-                'message' => 'Kode ruangan sudah digunakan oleh ruangan lain.',
+                'message' => t('room_code_exists', 'Kode ruangan sudah digunakan oleh ruangan lain.'),
             ];
         }
 
@@ -84,13 +84,13 @@ class RoomService
             return [
                 'success' => true,
                 'room_id' => $roomId,
-                'message' => 'Ruangan berhasil ditambahkan.',
+                'message' => t('room_created_success', 'Ruangan berhasil ditambahkan.'),
             ];
         }
 
         return [
             'success' => false,
-            'message' => 'Gagal menyimpan data ruangan.',
+            'message' => t('room_save_failed', 'Gagal menyimpan data ruangan.'),
         ];
     }
 
@@ -100,7 +100,7 @@ class RoomService
         if (!$room) {
             return [
                 'success' => false,
-                'message' => 'Ruangan tidak ditemukan.',
+                'message' => t('room_not_found', 'Ruangan tidak ditemukan.'),
             ];
         }
 
@@ -116,7 +116,7 @@ class RoomService
             if ($existing) {
                 return [
                     'success' => false,
-                    'message' => 'Kode ruangan sudah digunakan oleh ruangan lain.',
+                    'message' => t('room_code_exists', 'Kode ruangan sudah digunakan oleh ruangan lain.'),
                 ];
             }
         }
@@ -145,13 +145,13 @@ class RoomService
         if ($updated) {
             return [
                 'success' => true,
-                'message' => 'Data ruangan berhasil diperbarui.',
+                'message' => t('room_updated_success', 'Data ruangan berhasil diperbarui.'),
             ];
         }
 
         return [
             'success' => false,
-            'message' => 'Gagal memperbarui data ruangan.',
+            'message' => t('room_update_failed', 'Gagal memperbarui data ruangan.'),
         ];
     }
 
@@ -161,7 +161,7 @@ class RoomService
         if (!$room) {
             return [
                 'success' => false,
-                'message' => 'Ruangan tidak ditemukan.',
+                'message' => t('room_not_found', 'Ruangan tidak ditemukan.'),
             ];
         }
 
@@ -177,7 +177,7 @@ class RoomService
 
         return [
             'success' => (bool)$ok,
-            'message' => $ok ? 'Status ruangan berhasil diubah.' : 'Gagal mengubah status ruangan.',
+            'message' => $ok ? t('status_updated', 'Status ruangan berhasil diubah.') : t('status_fail', 'Gagal mengubah status ruangan.'),
         ];
     }
 
@@ -200,7 +200,7 @@ class RoomService
             ->countAllResults();
 
         if ($activeBookings > 0) {
-            return "Ruangan tidak dapat dinonaktifkan karena masih memiliki {$activeBookings} jadwal rapat aktif/mendatang.";
+            return str_replace('___', (string) $activeBookings, t('room_in_use_error', 'Ruangan tidak dapat dinonaktifkan karena masih memiliki ___ jadwal rapat aktif/mendatang.'));
         }
         return null;
     }

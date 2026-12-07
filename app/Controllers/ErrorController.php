@@ -18,7 +18,7 @@ class ErrorController extends BaseController
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 404,
                 'error'   => 404,
-                'message' => 'Endpoint atau rute tidak ditemukan.',
+                'message' => t('route_not_found', 'Endpoint atau rute tidak ditemukan.'),
             ]);
         }
 

@@ -23,7 +23,7 @@ class DivisionController extends BaseController
 
         $data = [
             'departments'  => $this->divisionModel->getAllDepartments(),
-            'page_title'   => 'Kelola Master Divisi / Departemen',
+            'page_title'   => t('nav_master_departments', 'Kelola Master Divisi / Departemen'),
             'current_user' => $this->currentUser,
         ];
 
@@ -55,7 +55,7 @@ class DivisionController extends BaseController
         $action = empty($id) ? 'create' : 'update';
 
         if (!can_access_action($action, 'master/division')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk ' . ($action === 'create' ? 'menambah' : 'mengubah') . ' divisi.');
+            return $this->show403(t('error_403_note'));
         }
 
         $code        = strtoupper(trim((string) $this->request->getPost('code')));
@@ -120,7 +120,7 @@ class DivisionController extends BaseController
     public function toggle($id): ResponseInterface
     {
         if (!can_access_action('delete', 'master/division')) {
-            return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mengubah status divisi.');
+            return $this->show403(t('error_403_note'));
         }
 
         if (!$this->request->is('post')) {
@@ -158,7 +158,7 @@ class DivisionController extends BaseController
         $db    = \Config\Database::connect();
         $users = $db->table('users')->where('department_id', $deptId)->where('is_active', 1)->countAllResults();
         if ($users > 0) {
-            return "Divisi tidak dapat dinonaktifkan karena masih digunakan oleh {$users} pengguna aktif. Pindahkan pengguna terlebih dahulu.";
+            return str_replace('___', (string) $users, t('division_in_use_error', 'Divisi tidak dapat dinonaktifkan karena masih digunakan oleh ___ pengguna aktif. Pindahkan pengguna terlebih dahulu.'));
         }
         return null;
     }
