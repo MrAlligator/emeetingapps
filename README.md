@@ -1,32 +1,38 @@
 # E-Meeting Enterprise Portal
 
-An internal multi-branch meeting room reservation and action-item tracking system built with PHP 8.2, CodeIgniter 4, and Microsoft SQL Server.
+**Documentation:** **Technical Overview (EN)** · [Operational User Guide (ID)](USER_GUIDE.md)
+
+An internal multi-branch meeting room reservation, dynamic RBAC, and action-item tracking portal built with PHP 8.2, CodeIgniter 4, and Microsoft SQL Server.
 
 ## The Problem
 
 In multi-branch offices, managing shared meeting rooms through group chats or spreadsheets creates three recurring operational bottlenecks:
 
 1. **Double-booked rooms:** Two teams reserve the same room and time slot simultaneously without a database-level lock.
-2. **Ghost bookings and idle rooms:** Meetings end 30 minutes early, yet the room stays locked on the calendar while other teams wait.
+2. **Ghost bookings and idle rooms:** Upcoming meetings get canceled informally or ongoing meetings end 30 minutes early, yet the room stays locked on the calendar while other teams wait.
 3. **Lost follow-ups:** Meeting minutes (*notulensi*) sit in scattered documents with no link between a meeting, its attendees, and who owns each follow-up task.
 
 ## Solution & Architecture
 
-E-Meeting centralizes room scheduling, post-meeting minutes, and task ownership in a single web portal backed by a 16-table SQL Server schema:
+E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and role administration in a single web portal backed by a 16-table SQL Server schema:
 
 - **Concurrency-safe room booking (`sp_getapplock`):** Reservation writes acquire a SQL Server transaction-scoped application mutex before validating time-slot overlaps, preventing race-condition double-bookings under concurrent requests.
-- **Live branch availability & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers can trigger early checkout (`finish-early`) to release the room back to the pool immediately.
-- **Meeting minutes & action-item tracking:** Organizers record meeting minutes directly on the booking and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates and completion tracking, plus in-app inbox notifications.
-- **Database-driven RBAC & multi-branch master data:** Per-role, per-menu permission matrix (`create`, `read`, `update`, `delete`, `print`) across `superadmin`, `admin_ga`, and `employee` roles, scoped across branches, divisions, job positions, rooms, and room facilities.
-- **Bilingual UI (EN / ID):** Runtime language switching backed by a database translation table (`app_translations`).
-- **Application security controls:** Rate limiting on login and booking endpoints, SVG upload XSS sanitization, script execution blocking in upload directories, and HTTP security headers.
+- **Live branch availability, cancellation & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers can cancel upcoming bookings with a recorded reason (`/my-bookings/cancel`, notifying invited participants automatically) or trigger early checkout (`finish-early`) during a meeting to release the room back to the pool immediately.
+- **Meeting minutes & action-item tracking:** Organizers attach meeting materials, record minutes directly on the booking, and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates, status tracking, and in-app inbox notifications.
+- **Dynamic Role & Permission Matrix UI (`/master/access`):** Superadmins can create custom roles, rename or delete unused roles, and toggle per-menu permissions (`create`, `read`, `update`, `delete`, `print`) live in the browser without editing SQL. Includes responsive mobile permission chip cards, per-request permission caching, separation of `update` vs. `delete` (activation toggle) across master data, privilege-escalation checks, and anti-lockout guards that prevent Superadmin from revoking its own administrative access.
+- **Bilingual UI (EN / ID):** Runtime language switching backed by a database translation dictionary (`app_translations`).
+- **Defense-in-depth application security:**
+  - **Binary magic-byte upload validation:** Meeting attachments and profile avatars inspect the first 4 KB of file bytes and format signatures (`%PDF-`, ZIP/OOXML, OLE2, image headers) to block disguised executables (`MZ`, `ELF`, shebangs) and embedded PHP payloads, strip SVG script vectors, and store uploads under CSPRNG random hex filenames.
+  - **Dual web-server upload hardening:** Ships both `public/uploads/.htaccess` (Apache) and `public/uploads/web.config` (Windows IIS) to disable script execution and enforce `X-Content-Type-Options: nosniff`.
+  - **XSS, rate-limiting & session hygiene:** Rate limiting on login and booking endpoints, context-aware DOM/JSON escaping, URL-scheme allowlisting on notification links, HTTP security headers, and automatic revocation of active Remember-Me and API tokens upon password change.
 
 ## Tech Stack
 
 - **Backend:** PHP 8.2+, CodeIgniter 4.7
 - **Database:** Microsoft SQL Server 2019 / 2022 / 2025 (`sqlsrv` / `pdo_sqlsrv`, T-SQL)
+- **Web Server Support:** Apache (`.htaccess`) and Windows IIS (`web.config`)
 - **Frontend:** Bootstrap 5, FullCalendar 6, DataTables, SweetAlert2, Tabler Icons
-- **Testing:** PHPUnit 10
+- **Testing:** PHPUnit 10.5
 
 ## Running Locally
 
@@ -47,7 +53,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, and task ownership 
 2. **Initialize the SQL Server database**
    Execute the two SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
-   - `02_seed_demo.sql`: seeds roles, dynamic menus, RBAC permissions, EN/ID translations, sample rooms, and demo accounts.
+   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, EN/ID translations, sample branch/room data, and demo accounts.
 
 3. **Configure environment variables**
    ```bash
@@ -56,7 +62,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, and task ownership 
    Open `.env` and fill in your SQL Server credentials (`database.default.username` and `database.default.password`). Set `CI_ENVIRONMENT = development` for local debugging.
 
 4. **Start the local server**
-   Point your web server (`Apache` / `Nginx` / `Laragon`) document root to `public/`, or run the built-in CodeIgniter server:
+   Point your web server (`Apache` / `IIS` / `Nginx` / `Laragon`) document root to `public/`, or run the built-in CodeIgniter server:
    ```bash
    php spark serve
    ```
@@ -64,19 +70,19 @@ E-Meeting centralizes room scheduling, post-meeting minutes, and task ownership 
 
 ### Demo Accounts
 
-Seeded by `02_seed_demo.sql`:
+Seeded by `02_seed_demo.sql` (custom roles can also be added at `/master/access`):
 
-| Role | Username | Email | Password |
-| :--- | :--- | :--- | :--- |
-| Superadmin | `admin` | `admin@demo.local` | `admin123` |
-| Admin HRGA | `hrga` | `hrga@demo.local` | `demo123` |
-| Employee | `employee` | `employee@demo.local` | `demo123` |
+| Role | Username | Email | Password | Default Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| **Superadmin** | `admin` | `admin@demo.local` | `admin123` | Full system settings, Role & Permission Matrix (`/master/access`), user & master data management |
+| **Admin HRGA** | `hrga` | `hrga@demo.local` | `demo123` | Operational oversight across bookings, rooms, facilities, and organizational master data |
+| **Employee** | `employee` | `employee@demo.local` | `demo123` | Room reservation, meeting minutes, attachments, participant task tracking, and inbox notifications |
 
-For the complete end-to-end workflow and per-role usage guide (Superadmin, Admin HRGA, Employee, and Kiosk Display), see [USER_GUIDE.md](USER_GUIDE.md).
+For the step-by-step per-role operational manual and meeting lifecycle diagram, see [USER_GUIDE.md](USER_GUIDE.md).
 
 ## Open-Core Repository Scope
 
-All core portal workflows (authentication, `sp_getapplock` room scheduling, early room release, meeting minutes, participant action items, inbox notifications, and RBAC master-data administration) are complete and runnable in this repository.
+All core portal workflows (authentication, `sp_getapplock` room scheduling, booking cancellation and early room release, meeting minutes, file attachments, participant action items, inbox notifications, and dynamic Role & Permission Matrix administration) are complete and runnable in this repository.
 
 Four commercial on-premise add-on handlers under `app/Enterprise/` (Digital Door Kiosk Display `/display`, Thermal 80mm QR Door Pass, White-Label Branding Saver, and Mobile REST API v1 handlers `/api/v1/*`) are omitted from this public edition and return a *Portfolio Demo Edition* notice when called.
 
