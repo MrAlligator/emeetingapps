@@ -13,7 +13,7 @@ class SidebarCell
         $childMenus = [];
 
         foreach ($parentMenus as $pm) {
-            $childMenus[$pm['id']] = $menuModel->getMenuByRole(session('role'), $pm['id']);
+            $childMenus[$pm['id']] = $menuModel->getMenuByRole((string) session('role'), (int) $pm['id']);
         }
         return view('layouts/sidebar_items', [
             'pmenus' => $parentMenus,

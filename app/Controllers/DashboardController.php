@@ -5,7 +5,7 @@ namespace App\Controllers;
 use App\Controllers\BaseController;
 use App\Models\BranchModel;
 use App\Models\BookingModel;
-use App\Models\DepartmentModel;
+use App\Models\DivisionModel;
 use App\Models\UserModel;
 use App\Services\RoomService;
 use App\Services\BookingService;
@@ -14,19 +14,19 @@ class DashboardController extends BaseController
 {
     protected BranchModel $branchModel;
     protected BookingModel $bookingModel;
-    protected DepartmentModel $departmentModel;
+    protected DivisionModel $divisionModel;
     protected UserModel $userModel;
     protected RoomService $roomService;
     protected BookingService $bookingService;
 
     public function __construct()
     {
-        $this->branchModel  = new BranchModel();
-        $this->bookingModel = new BookingModel();
-        $this->roomService  = new RoomService();
-        $this->departmentModel  = new DepartmentModel();
-        $this->userModel  = new UserModel();
-        $this->bookingService  = new BookingService();
+        $this->branchModel   = new BranchModel();
+        $this->bookingModel  = new BookingModel();
+        $this->roomService   = new RoomService();
+        $this->divisionModel = new DivisionModel();
+        $this->userModel     = new UserModel();
+        $this->bookingService = new BookingService();
     }
 
     public function index(): \CodeIgniter\HTTP\ResponseInterface|string
@@ -47,7 +47,7 @@ class DashboardController extends BaseController
         }
         $dashboardStatus = $this->build_dashboard_status($branch_filter);
         $all_rooms = $this->roomService->getRooms(true);
-        $departments = $this->departmentModel->getDepartmentsWithUserCount();
+        $departments = $this->divisionModel->getAllDepartments();
         $currentUser = $this->currentUser;
         $users       = $this->userModel->getAllUsers(true);
         $today = date('Y-m-d');
@@ -68,9 +68,6 @@ class DashboardController extends BaseController
             'count_my_today_meetings' => count($my_today_meetings),
         ];
         $data = array_merge($data, $dashboardStatus);
-        // header('Content-Type: application/json; charset=utf-8');
-        // echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        // exit;
 
         return view('dashboard/index', $data);
     }
@@ -84,7 +81,8 @@ class DashboardController extends BaseController
         $rooms_status   = [];
         $occupied_count = 0;
         $currentUserId = (int) (session('user_id') ?? 0);
-        $isAdmin       = (session('role') === 'admin');
+        $canManageAll  = can_access_action('update', 'all-meetings');
+        $canFinishOwn  = can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard');
         foreach ($rooms as $r) {
             $rid             = (int) $r['id'];
             $is_occupied     = false;
@@ -98,7 +96,8 @@ class DashboardController extends BaseController
                     if ($m['start_time'] <= $now_time && $m['end_time'] > $now_time) {
                         $is_occupied          = true;
                         $m_copy               = $m;
-                        $m_copy['can_finish'] = ($isAdmin || ((int)($m['user_id'] ?? 0) === $currentUserId));
+                        $isHost               = ((int)($m['user_id'] ?? 0) === $currentUserId);
+                        $m_copy['can_finish'] = ($canManageAll || ($isHost && $canFinishOwn));
                         $current_meeting      = $m_copy;
                         break;
                     } elseif ($m['start_time'] > $now_time) {
@@ -171,7 +170,7 @@ class DashboardController extends BaseController
      */
     public function finishEarly()
     {
-        if (!can_access_action('update', 'my-bookings') && !can_access_action('update', 'dashboard')) {
+        if (!can_access_action('update', 'my-bookings') && !can_access_action('update', 'dashboard') && !can_access_action('update', 'all-meetings')) {
             return $this->show403(t('error_403_note'));
         }
 
@@ -184,7 +183,7 @@ class DashboardController extends BaseController
         }
 
         $userId  = (int) (session('user_id') ?? 0);
-        $isAdmin = in_array((string) session('role'), ['superadmin', 'admin', 'admin_ga'], true);
+        $isAdmin = can_access_action('update', 'all-meetings');
 
         $result = $this->bookingService->finishBookingEarly($bookingId, $userId, $isAdmin);
 
@@ -363,7 +362,7 @@ class DashboardController extends BaseController
      */
     public function submitNotulensi(): \CodeIgniter\HTTP\ResponseInterface
     {
-        if (!can_access_action('update', 'my-bookings') && !can_access_action('update', 'dashboard')) {
+        if (!can_access_action('update', 'my-bookings') && !can_access_action('update', 'dashboard') && !can_access_action('update', 'all-meetings')) {
             return $this->show403(t('error_403_note'));
         }
 
@@ -378,7 +377,7 @@ class DashboardController extends BaseController
         }
 
         $userId  = (int) (session('user_id') ?? 0);
-        $isAdmin = in_array((string) session('role'), ['superadmin', 'admin', 'admin_ga'], true);
+        $isAdmin = can_access_action('update', 'all-meetings');
 
         $result = $this->bookingService->submitNotulensi($bookingId, $notulensi, $userId, $isAdmin);
 

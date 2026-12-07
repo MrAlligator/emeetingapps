@@ -58,6 +58,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('my-bookings', 'BookingController::index');
     $routes->get('my-bookings/get_data', 'BookingController::get_data');
     $routes->get('my-bookings/print/(:num)', 'BookingController::printSlip/$1');
+    $routes->post('my-bookings/cancel', 'BookingController::cancel');
     $routes->post('my-bookings/submit-notulensi', 'DashboardController::submitNotulensi');
     $routes->post('my-bookings/finish', 'DashboardController::finishEarly');
 
@@ -99,6 +100,13 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('master/position/get-data', 'PositionController::get_data');
     $routes->post('master/position/save', 'PositionController::save');
     $routes->post('master/position/toggle/(:num)', 'PositionController::toggle/$1');
+
+    // Endpoint Manajemen Role & Hak Akses (Khusus Superadmin)
+    $routes->get('master/access', 'AccessController::index');
+    $routes->get('master/access/matrix/(:num)', 'AccessController::matrix/$1');
+    $routes->post('master/access/save-matrix', 'AccessController::saveMatrix');
+    $routes->post('master/access/save-role', 'AccessController::saveRole');
+    $routes->post('master/access/delete-role/(:num)', 'AccessController::deleteRole/$1');
 
     // Endpoint Semua Rapat (All Meetings)
     $routes->get('all-meetings', 'BookingController::all');

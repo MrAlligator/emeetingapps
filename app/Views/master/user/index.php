@@ -59,10 +59,12 @@
         <p class="text-secondary mb-0 small"><?= t('users_desc', 'Kelola daftar pengguna, kredensial login, dan hak akses sistem') ?></p>
     </div>
     <div>
-        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 rounded-pill shadow-xs w-100 w-sm-auto justify-content-center" style="min-height: 38px;" onclick="openCreateUserModal()">
-            <i class="ti ti-user-plus fs-5"></i>
-            <span><?= t('users_btn_add', 'Tambah Pengguna') ?></span>
-        </button>
+        <?php if (can_access_action('create', 'master/user')): ?>
+            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 rounded-pill shadow-xs w-100 w-sm-auto justify-content-center" style="min-height: 38px;" onclick="openCreateUserModal()">
+                <i class="ti ti-user-plus fs-5"></i>
+                <span><?= t('users_btn_add', 'Tambah Pengguna') ?></span>
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -142,7 +144,7 @@
                     <span class="input-group-text bg-white border-end-0 text-secondary ps-3">
                         <i class="ti ti-search fs-5"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchUserInput" placeholder="Cari pengguna, email, atau NIK..." autocomplete="off">
+                    <input type="text" class="form-control border-start-0 border-end-0 ps-1" id="mobileSearchUserInput" autocomplete="off">
                     <button class="btn btn-white border-start-0 text-secondary d-none" type="button" id="mobileSearchUserClear" onclick="clearMobileUserSearch()">
                         <i class="ti ti-x"></i>
                     </button>
@@ -220,6 +222,7 @@
                             <label for="userRole" class="form-label small fw-semibold"><?= t('users_role', 'Hak Akses (Role)') ?> <span class="text-danger">*</span></label>
                             <select class="form-select" id="userRole" name="role" required>
                                 <?php foreach ($roles as $ro) : ?>
+                                    <?php if (!is_superadmin_role() && is_superadmin_role($ro['id'])) continue; ?>
                                     <option value="<?= (int) $ro['id'] ?>"><?= esc($ro['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -292,6 +295,10 @@
 </div>
 
 <script>
+    const canUpdateUser = <?= can_access_action('update', 'master/user') ? 'true' : 'false' ?>;
+    const canDeleteUser = <?= can_access_action('delete', 'master/user') ? 'true' : 'false' ?>;
+    const actorIsSuperadmin = <?= is_superadmin_role() ? 'true' : 'false' ?>;
+    const userRoleNameMap = <?= json_encode(array_column($roles ?? [], 'name', 'id')) ?>;
     let usersTable;
     let csrfTokenName = '<?= csrf_token() ?>';
     let csrfHash = '<?= csrf_hash() ?>';
@@ -395,12 +402,14 @@
                 {
                     data: 'role',
                     render: function(data) {
-                        if (data === 1 || data === 1) {
-                            return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">SUPERADMIN</span>`;
-                        } else if (data === 3) {
-                            return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.7rem;">HRGA ADMIN</span>`;
+                        const rid = parseInt(data, 10);
+                        const label = escapeHtml((userRoleNameMap[rid] || 'EMPLOYEE').toUpperCase());
+                        if (rid === 1) {
+                            return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">${label}</span>`;
+                        } else if (rid === 3) {
+                            return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.7rem;">${label}</span>`;
                         } else {
-                            return `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 0.7rem;">EMPLOYEE</span>`;
+                            return `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 0.7rem;">${label}</span>`;
                         }
                     }
                 },
@@ -424,24 +433,29 @@
                     className: 'text-end pe-3',
                     orderable: false,
                     render: function(data, type, row) {
+                        const targetIsSuper = (parseInt(row.role, 10) === 1);
+                        const allowUpdate = canUpdateUser && (actorIsSuperadmin || !targetIsSuper);
+                        const allowDelete = canDeleteUser && (actorIsSuperadmin || !targetIsSuper);
                         const isActive = (row.is_active === true || row.is_active === 't' || row.is_active === 1 || row.is_active === '1');
                         const toggleTitle = isActive ? 'Nonaktifkan akun' : 'Aktifkan akun';
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
 
-                        return `
-                            <div class="d-inline-flex gap-1">
-                                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit pengguna" onclick="openEditUserModal(${row.id})">
-                                    <i class="ti ti-edit"></i>
-                                </button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset password" onclick="openResetPasswordModal(${row.id})">
-                                    <i class="ti ti-key"></i>
-                                </button>
-                                <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleUserStatus(${row.id})">
-                                    <i class="ti ${toggleIcon}"></i>
-                                </button>
-                            </div>
-                        `;
+                        const btns = [];
+                        if (allowUpdate) {
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit pengguna" onclick="openEditUserModal(${row.id})">
+                                <i class="ti ti-edit"></i>
+                            </button>`);
+                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset password" onclick="openResetPasswordModal(${row.id})">
+                                <i class="ti ti-key"></i>
+                            </button>`);
+                        }
+                        if (allowDelete) {
+                            btns.push(`<button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleUserStatus(${row.id})">
+                                <i class="ti ${toggleIcon}"></i>
+                            </button>`);
+                        }
+                        return btns.length ? `<div class="d-inline-flex gap-1">${btns.join('')}</div>` : '<span class="text-muted small">-</span>';
                     }
                 }
             ],
@@ -510,20 +524,25 @@
                 `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.7rem;"><i class="ti ti-check me-1"></i>Aktif</span>` :
                 `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.7rem;"><i class="ti ti-x me-1"></i>Nonaktif</span>`;
 
-            let roleBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:0.65rem;">EMPLOYEE</span>`;
-            if (row.role === 'superadmin' || row.role === 'admin') {
-                roleBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.65rem;">SUPERADMIN</span>`;
-            } else if (row.role === 'admin_ga') {
-                roleBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:0.65rem;">HRGA ADMIN</span>`;
+            const rid = parseInt(row.role, 10);
+            const rLabel = escapeHtml((userRoleNameMap[rid] || 'EMPLOYEE').toUpperCase());
+            let roleBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:0.65rem;">${rLabel}</span>`;
+            if (rid === 1) {
+                roleBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.65rem;">${rLabel}</span>`;
+            } else if (rid === 3) {
+                roleBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:0.65rem;">${rLabel}</span>`;
             }
 
             const dept = row.department_name || row.department || '-';
             const pos = row.position_name || '-';
             const nik = row.employee_id ? `<span class="badge bg-secondary-subtle text-secondary font-monospace" style="font-size:0.65rem;">${escapeHtml(row.employee_id)}</span>` : '';
 
-            const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= ('btn_activate') ?>';
+            const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= t('btn_activate') ?>';
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
+            const targetIsSuper = (rid === 1);
+            const allowUpdate = canUpdateUser && (actorIsSuperadmin || !targetIsSuper);
+            const allowDelete = canDeleteUser && (actorIsSuperadmin || !targetIsSuper);
 
             html += `
                 <div class="card border rounded-3 p-3 shadow-xs">
@@ -546,18 +565,21 @@
                         <span class="badge bg-light text-dark border" style="font-size:0.65rem;"><i class="ti ti-building me-1"></i>${escapeHtml(dept)}</span>
                         <span class="badge bg-light text-dark border" style="font-size:0.65rem;"><i class="ti ti-briefcase me-1"></i>${escapeHtml(pos)}</span>
                     </div>
+                    ${(allowUpdate || allowDelete) ? `
                     <div class="d-flex justify-content-end gap-1 pt-2 border-top">
+                        ${allowUpdate ? `
                         <button type="button" class="btn btn-outline-primary btn-sm py-1 px-3 d-inline-flex align-items-center gap-1" onclick="openEditUserModal(${row.id})">
                             <i class="ti ti-edit"></i>
                             <span>Edit</span>
                         </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset password" onclick="openResetPasswordModal(${row.id})">
                             <i class="ti ti-key"></i>
-                        </button>
+                        </button>` : ''}
+                        ${allowDelete ? `
                         <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleUserStatus(${row.id})">
                             <i class="ti ${toggleIcon}"></i>
-                        </button>
-                    </div>
+                        </button>` : ''}
+                    </div>` : ''}
                 </div>
             `;
         });
@@ -626,9 +648,7 @@
         document.getElementById('userDepartmentId').value = rowData.department_id || '';
         document.getElementById('userPositionId').value = rowData.position_id || '';
 
-        let roleVal = rowData.role;
-        if (roleVal === 'admin') roleVal = 'superadmin';
-        document.getElementById('userRole').value = roleVal || 'employee';
+        document.getElementById('userRole').value = String(rowData.role || 2);
 
         document.getElementById('userActive').checked = (rowData.is_active === true || rowData.is_active === 't' || rowData.is_active === 1 || rowData.is_active === '1');
         document.getElementById('userModalLabel').textContent = '<?= t('users_edit_title') ?>';

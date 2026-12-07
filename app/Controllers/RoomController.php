@@ -89,6 +89,13 @@ class RoomController extends BaseController
             }
         }
 
+        if (!empty($id) && !can_access_action('delete', 'master/room')) {
+            $existing = $this->roomModel->find((int) $id);
+            if ($existing) {
+                $is_active = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+            }
+        }
+
         $payload = [
             'branch_id'   => (!empty($branch_id) && is_numeric($branch_id)) ? (int) $branch_id : null,
             'name'        => $name,
@@ -126,7 +133,7 @@ class RoomController extends BaseController
      */
     public function toggle($id)
     {
-        if (!can_access_action('update', 'master/room')) {
+        if (!can_access_action('delete', 'master/room')) {
             return $this->show403(t('error_403_note'));
         }
 

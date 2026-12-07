@@ -268,10 +268,13 @@
                 <?php endif; ?>
             </select>
         </div>
-        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3" style="min-height: 38px;" onclick="openBookingModal()">
-            <i class="ti ti-plus fs-5"></i>
-            <span><?= t('dash_book_room') ?></span>
-        </button>
+        <?php $canCreateBooking = (can_access_action('create', 'dashboard') || can_access_action('create', 'my-bookings')); ?>
+        <?php if ($canCreateBooking): ?>
+            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3" style="min-height: 38px;" onclick="openBookingModal()">
+                <i class="ti ti-plus fs-5"></i>
+                <span><?= t('dash_book_room') ?></span>
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -414,13 +417,16 @@
 
                         <div class="pt-2 border-top">
                             <?php if (!$is_occ): ?>
-                                <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-medium d-inline-flex align-items-center justify-content-center gap-1" onclick="quickBookRoom(<?= $r['id'] ?>)">
-                                    <i class="ti ti-plus"></i> <?= t('dash_btn_book_now') ?>
-                                </button>
+                                <?php if (!empty($canCreateBooking)): ?>
+                                    <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-medium d-inline-flex align-items-center justify-content-center gap-1" onclick="quickBookRoom(<?= $r['id'] ?>)">
+                                        <i class="ti ti-plus"></i> <?= t('dash_btn_book_now') ?>
+                                    </button>
+                                <?php else: ?>
+                                    <span class="text-muted small d-block text-center"><?= t('dash_available_now') ?></span>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <?php
-                                $is_host = ((int)($cur['user_id'] ?? 0) === (int)$current_user['id']);
-                                $can_finish = ($is_host || $current_user['role'] === 'admin');
+                                $can_finish = !empty($cur['can_finish']);
                                 ?>
                                 <div class="d-flex gap-1">
                                     <button type="button" class="btn btn-light btn-sm flex-grow-1 text-secondary border" onclick="showMeetingDetailById(<?= $cur['id'] ?>)">
@@ -778,7 +784,7 @@
                     <h5 class="modal-title fw-bold text-break" id="detailTitle">-</h5>
                 </div>
                 <div class="ms-auto d-flex align-items-center gap-2">
-                    <?php if (can_access_action('print', 'my-bookings')): ?>
+                    <?php if (can_access_action('print', 'my-bookings') || can_access_action('print', 'all-meetings')): ?>
                         <a href="#" id="detailPrintSlipBtn" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size:0.775rem;">
                             <i class="ti ti-printer"></i> <span><?= t('print_door_pass') ?></span>
                         </a>
@@ -883,9 +889,11 @@
                                 <h6 class="fw-bold mb-0"><?= t('tasks_modal_list_title') ?></h6>
                                 <div class="text-secondary small" style="font-size:0.75rem;"><?= t('tasks_modal_list_desc') ?></div>
                             </div>
-                            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" id="btnToggleAddTask" onclick="toggleAddTaskCollapse()">
-                                <i class="ti ti-plus"></i> <?= t('task_add') ?>
-                            </button>
+                            <?php if (can_access_action('create', 'tasks')): ?>
+                                <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" id="btnToggleAddTask" onclick="toggleAddTaskCollapse()">
+                                    <i class="ti ti-plus"></i> <?= t('task_add') ?>
+                                </button>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Collapse Add Task Form -->
@@ -1505,7 +1513,12 @@
     }
 
     const currentUserId = <?= (int) ($current_user['id'] ?? 0) ?>;
-    const currentUserRole = '<?= html_escape($current_user['role'] ?? 'employee') ?>';
+    const canCreateBooking = <?= (can_access_action('create', 'dashboard') || can_access_action('create', 'my-bookings')) ? 'true' : 'false' ?>;
+    const canManageAllMeetings = <?= can_access_action('update', 'all-meetings') ? 'true' : 'false' ?>;
+    const canUpdateOwnMeetings = <?= (can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard')) ? 'true' : 'false' ?>;
+    const canUpdateTasks = <?= can_access_action('update', 'tasks') ? 'true' : 'false' ?>;
+    const canDeleteTasks = <?= can_access_action('delete', 'tasks') ? 'true' : 'false' ?>;
+    const canDeleteAllMeetings = <?= can_access_action('delete', 'all-meetings') ? 'true' : 'false' ?>;
     let currentDetailBooking = null;
 
     function showMeetingDetail(event) {
@@ -1608,7 +1621,7 @@
                     const isOngoing = (b.meeting_date === todayStr && b.status === 'confirmed' && currentServerTime >= b.start_time && currentServerTime < b.end_time);
                     const isPendingMinutes = (b.status === 'confirmed' && isPastTime && !hasNotulensi);
                     const isCompleted = (b.status === 'completed' || (b.status === 'confirmed' && hasNotulensi));
-                    const canSubmitNotulensi = ((currentUserId === parseInt(b.user_id) || currentUserRole === 'admin') && b.status !== 'cancelled');
+                    const canSubmitNotulensi = (((currentUserId === parseInt(b.user_id) && canUpdateOwnMeetings) || canManageAllMeetings) && b.status !== 'cancelled');
 
                     // Status Badge in Modal Header
                     const statusBadge = document.getElementById('detailStatusBadge');
@@ -1988,8 +2001,8 @@
                 statusPill = '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:0.7rem;"><i class="ti ti-clock me-1"></i><?= t('status_pending') ?></span>';
             }
 
-            const canManage = (currentUserId === parseInt(t.assigned_to) || currentUserId === parseInt(t.created_by) || (currentDetailBooking && currentUserId === parseInt(currentDetailBooking.user_id)) || currentUserRole === 'admin');
-            const canDelete = (currentUserId === parseInt(t.created_by) || (currentDetailBooking && currentUserId === parseInt(currentDetailBooking.user_id)) || currentUserRole === 'admin');
+            const canManage = canUpdateTasks && (currentUserId === parseInt(t.assigned_to) || currentUserId === parseInt(t.created_by) || (currentDetailBooking && currentUserId === parseInt(currentDetailBooking.user_id)) || canManageAllMeetings);
+            const canDelete = canDeleteTasks && (currentUserId === parseInt(t.created_by) || (currentDetailBooking && currentUserId === parseInt(currentDetailBooking.user_id)) || canDeleteAllMeetings || canManageAllMeetings);
 
             let actionBtns = '';
             if (canManage) {
@@ -2379,11 +2392,11 @@
                         ${nextInfo}
                     `;
 
-                    actionBtn = `
+                    actionBtn = canCreateBooking ? `
                         <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-medium d-inline-flex align-items-center justify-content-center gap-1" onclick="quickBookRoom(${r.id})">
                             <i class="ti ti-plus"></i> Pakai Sekarang
                         </button>
-                    `;
+                    ` : '<span class="text-muted small d-block text-center">Tersedia Sekarang</span>';
                 }
 
                 const branchBadge = r.branch_name ? `<span class="badge bg-light text-secondary border" style="font-size:0.65rem;">${escapeHtml(r.branch_name)}</span>` : '';

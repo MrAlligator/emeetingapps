@@ -29,6 +29,7 @@
 
 <form id="formSystemSettings" onsubmit="submitSettings(event)">
     <?= csrf_field() ?>
+    <fieldset <?= !can_access_action('update', 'system-settings') ? 'disabled' : '' ?>>
 
     <div class="row g-4">
         <!-- Card 1: Identitas & Notifikasi -->
@@ -155,7 +156,7 @@
             </div>
         </div>
 
-        <?php if (session('role') === 'superadmin' || session('role') == 1): ?>
+        <?php if (is_superadmin_role()): ?>
             <!-- Card 3: Ringkasan Seluruh Parameter Sistem (Khusus Superadmin) -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm">
@@ -226,6 +227,7 @@
             </div>
         <?php endif; ?>
     </div>
+    </fieldset>
 </form>
 
 <script>

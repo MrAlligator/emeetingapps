@@ -210,43 +210,70 @@ if (! function_exists('refresh_user_session')) {
     }
 }
 
+if (! function_exists('is_superadmin_role')) {
+    /**
+     * Memeriksa apakah role pengguna adalah Superadmin (ID 1 atau kode 'superadmin')
+     */
+    function is_superadmin_role($role = null): bool
+    {
+        $r = strtolower(trim((string) ($role ?? session('role'))));
+        return in_array($r, ['1', 'superadmin'], true);
+    }
+}
+
 if (! function_exists('can_access_action')) {
     /**
-     * Memeriksa hak akses aksi (create, read, update, delete, print) dari tabel user_access
+     * Memeriksa hak akses aksi (create, read, update, delete, print) langsung dari tabel user_access (1 query per request)
      *
      * @param string $action 'create' | 'read' | 'update' | 'delete' | 'print'
      * @param string|int $menuIdentifier Route string (misal 'my-bookings') atau menu ID
-     * @param string|null $role Role user (default: session('role'))
+     * @param string|int|null $role Role user (default: session('role'))
      * @return bool
      */
-    function can_access_action(string $action, $menuIdentifier = 'my-bookings', ?string $role = null): bool
+    function can_access_action(string $action, $menuIdentifier = 'my-bookings', $role = null): bool
     {
+        static $roleMatrix = [];
+
         if (! in_array($action, ['create', 'read', 'update', 'delete', 'print'], true)) {
             return false;
         }
 
-        $currentRole = $role ?? (string) session('role');
-        if (empty($currentRole)) {
+        $currentRole = trim((string) ($role ?? session('role')));
+        if ($currentRole === '') {
             return false;
         }
 
-        if ($currentRole === 'superadmin') {
-            return true;
-        }
+        if (! isset($roleMatrix[$currentRole])) {
+            $db   = \Config\Database::connect('default');
+            $rows = $db->table('user_access ua')
+                ->select('ua.menu_id, m.routes, ua.create, ua.read, ua.update, ua.delete, ua.print')
+                ->join('menus m', 'm.id = ua.menu_id', 'inner')
+                ->where('ua.roles', $currentRole)
+                ->where('m.is_active', 1)
+                ->get()
+                ->getResultArray();
 
-        $db = \Config\Database::connect('default');
-        $builder = $db->table('user_access ua')
-            ->join('menus m', 'm.id = ua.menu_id', 'inner')
-            ->where('ua.roles', $currentRole);
+            $byId    = [];
+            $byRoute = [];
+            foreach ($rows as $r) {
+                $mid = (int) $r['menu_id'];
+                $rt  = trim((string) ($r['routes'] ?? ''), '/');
+                $byId[$mid] = $r;
+                if ($rt !== '') {
+                    $byRoute[$rt] = $r;
+                }
+            }
+            $roleMatrix[$currentRole] = ['byId' => $byId, 'byRoute' => $byRoute];
+        }
 
         if (is_numeric($menuIdentifier)) {
-            $builder->where('m.id', (int) $menuIdentifier);
+            $row = $roleMatrix[$currentRole]['byId'][(int) $menuIdentifier] ?? null;
         } else {
-            $builder->where('m.routes', (string) $menuIdentifier);
+            $key = trim((string) $menuIdentifier, '/');
+            $row = $roleMatrix[$currentRole]['byRoute'][$key] ?? null;
         }
 
-        $row = $builder->select('ua.' . $action)->get()->getRowArray();
-        if (!$row || !isset($row[$action])) {
+        if (! $row || ! array_key_exists($action, $row)) {
             return false;
         }
 

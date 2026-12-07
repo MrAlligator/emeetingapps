@@ -94,9 +94,8 @@ class TaskController extends BaseController
             ]);
         }
 
-        // Cek otorisasi: User harus berstatus admin, host rapat, atau peserta rapat
-        $userRole = (string) (session('role') ?? '');
-        $isAdmin  = in_array($userRole, ['superadmin', 'admin', 'admin_ga'], true);
+        // Cek otorisasi: User memiliki update all-meetings, host rapat, atau peserta rapat
+        $isAdmin  = can_access_action('update', 'all-meetings');
         $isHost   = ((int) $booking['user_id'] === $userId);
         $isPart   = false;
 
@@ -187,9 +186,8 @@ class TaskController extends BaseController
             ]);
         }
 
-        // Cek otorisasi BOLA/IDOR: Admin, penanggung jawab (assignee), atau pembuat tugas (creator)
-        $userRole   = (string) (session('role') ?? '');
-        $isAdmin    = in_array($userRole, ['superadmin', 'admin', 'admin_ga'], true);
+        // Cek otorisasi BOLA/IDOR: Pengelola semua rapat, penanggung jawab (assignee), atau pembuat tugas (creator)
+        $isAdmin    = can_access_action('update', 'all-meetings');
         $isAssigned = ((int) $task['assigned_to'] === $userId);
         $isCreator  = ((int) $task['created_by'] === $userId);
 
@@ -243,9 +241,8 @@ class TaskController extends BaseController
             ]);
         }
 
-        // Cek otorisasi: Admin atau pembuat tugas (creator)
-        $userRole  = (string) (session('role') ?? '');
-        $isAdmin   = in_array($userRole, ['superadmin', 'admin', 'admin_ga'], true);
+        // Cek otorisasi: Penghapus semua rapat atau pembuat tugas (creator)
+        $isAdmin   = can_access_action('delete', 'all-meetings') || can_access_action('update', 'all-meetings');
         $isCreator = ((int) $task['created_by'] === $userId);
 
         if (!$isAdmin && !$isCreator) {
@@ -281,8 +278,7 @@ class TaskController extends BaseController
         }
 
         $userId    = (int) (session('user_id') ?? 0);
-        $userRole  = (string) (session('role') ?? '');
-        $isAdmin   = in_array($userRole, ['superadmin', 'admin', 'admin_ga'], true);
+        $isAdmin   = can_access_action('update', 'all-meetings');
         $isHost    = ((int) $booking['user_id'] === $userId);
         $canManage = $isAdmin || $isHost;
 

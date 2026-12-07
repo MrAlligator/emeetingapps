@@ -312,31 +312,34 @@
                     }
 
                     // Quick actions buttons
-                    let actionButtons = '';
-                    if (task.status === 'pending') {
-                        actionButtons = `
-                            <button type="button" class="btn btn-outline-info btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_do_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
-                                <i class="ti ti-player-play"></i> <?= t('do') ?>
-                            </button>
-                            <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_completed_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
-                                <i class="ti ti-check"></i> <?= t('completed') ?>
-                            </button>
-                        `;
-                    } else if (task.status === 'in_progress') {
-                        actionButtons = `
-                            <button type="button" class="btn btn-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_markdone_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
-                                <i class="ti ti-check"></i> <?= t('tasks_btn_complete') ?>
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="<?= t('task_reset_title') ?>" onclick="updateTaskStatus(${task.id}, 'pending')">
-                                <?= t('tasks_btn_reset') ?>
-                            </button>
-                        `;
-                    } else {
-                        actionButtons = `
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="<?= t('task_reopen_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
-                                <i class="ti ti-rotate"></i> <?= t('tasks_btn_reopen') ?>
-                            </button>
-                        `;
+                    const canUpdateTask = <?= can_access_action('update', 'tasks') ? 'true' : 'false' ?>;
+                    let actionButtons = '<span class="text-muted small">-</span>';
+                    if (canUpdateTask) {
+                        if (task.status === 'pending') {
+                            actionButtons = `
+                                <button type="button" class="btn btn-outline-info btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_do_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                                    <i class="ti ti-player-play"></i> <?= t('do') ?>
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_completed_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
+                                    <i class="ti ti-check"></i> <?= t('completed') ?>
+                                </button>
+                            `;
+                        } else if (task.status === 'in_progress') {
+                            actionButtons = `
+                                <button type="button" class="btn btn-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="<?= t('task_markdone_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
+                                    <i class="ti ti-check"></i> <?= t('tasks_btn_complete') ?>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="<?= t('task_reset_title') ?>" onclick="updateTaskStatus(${task.id}, 'pending')">
+                                    <?= t('tasks_btn_reset') ?>
+                                </button>
+                            `;
+                        } else {
+                            actionButtons = `
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="<?= t('task_reopen_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                                    <i class="ti ti-rotate"></i> <?= t('tasks_btn_reopen') ?>
+                                </button>
+                            `;
+                        }
                     }
 
                     const roomColor = task.color_code || '#2563eb';
@@ -438,30 +441,32 @@
 
             // Quick actions buttons
             let actionButtons = '';
-            if (task.status === 'pending') {
-                actionButtons = `
-                    <button type="button" class="btn btn-outline-info btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_do_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
-                        <i class="ti ti-player-play"></i> <?= t('do') ?>
-                    </button>
-                    <button type="button" class="btn btn-outline-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_completed_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
-                        <i class="ti ti-check"></i> <?= t('completed') ?>
-                    </button>
-                `;
-            } else if (task.status === 'in_progress') {
-                actionButtons = `
-                    <button type="button" class="btn btn-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_markdone_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
-                        <i class="ti ti-check"></i> <?= t('tasks_btn_complete') ?>
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="<?= t('task_reset_title') ?>" onclick="updateTaskStatus(${task.id}, 'pending')">
-                        <?= t('tasks_btn_reset') ?>
-                    </button>
-                `;
-            } else {
-                actionButtons = `
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="<?= t('task_reopen_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
-                        <i class="ti ti-rotate"></i> <?= t('tasks_btn_reopen') ?>
-                    </button>
-                `;
+            if (<?= can_access_action('update', 'tasks') ? 'true' : 'false' ?>) {
+                if (task.status === 'pending') {
+                    actionButtons = `
+                        <button type="button" class="btn btn-outline-info btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_do_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                            <i class="ti ti-player-play"></i> <?= t('do') ?>
+                        </button>
+                        <button type="button" class="btn btn-outline-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_completed_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
+                            <i class="ti ti-check"></i> <?= t('completed') ?>
+                        </button>
+                    `;
+                } else if (task.status === 'in_progress') {
+                    actionButtons = `
+                        <button type="button" class="btn btn-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="<?= t('task_markdone_title') ?>" onclick="updateTaskStatus(${task.id}, 'completed')">
+                            <i class="ti ti-check"></i> <?= t('tasks_btn_complete') ?>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="<?= t('task_reset_title') ?>" onclick="updateTaskStatus(${task.id}, 'pending')">
+                            <?= t('tasks_btn_reset') ?>
+                        </button>
+                    `;
+                } else {
+                    actionButtons = `
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="<?= t('task_reopen_title') ?>" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                            <i class="ti ti-rotate"></i> <?= t('tasks_btn_reopen') ?>
+                        </button>
+                    `;
+                }
             }
 
             const roomColor = task.color_code || '#2563eb';

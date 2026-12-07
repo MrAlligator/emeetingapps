@@ -31,6 +31,7 @@ Berdasarkan data awal pada [02_seed_demo.sql](database/migrations_sqlserver/02_s
 | **Master Divisi** | `/master/division` | Tambah, Ubah, Nonaktifkan | Tidak ada akses | Tidak ada akses |
 | **Master Jabatan** | `/master/position` | Tambah, Ubah, Nonaktifkan | Tidak ada akses | Tidak ada akses |
 | **Manajemen Pengguna** | `/master/user` | Tambah, Ubah, Reset PW, Nonaktifkan | Tidak ada akses | Tidak ada akses |
+| **Hak Akses & Role** | `/master/access` | Penuh (CRUD Role & Matriks Checkbox) | Tidak ada akses | Tidak ada akses |
 | **Pengaturan Sistem** | `/system-settings` | Lihat & Ubah | Lihat & Ubah | Tidak ada akses |
 | **Profil Saya & Bahasa (ID/EN)** | `/profile` | Penuh (termasuk ubah nama) | Penuh | Ubah WA, Bio, Foto, Password |
 
@@ -75,7 +76,11 @@ Super Admin menyiapkan fondasi organisasi sebelum sistem digunakan karyawan:
      - Gunakan tombol **Toggle Aktif/Nonaktif** untuk mencabut akses karyawan yang sudah tidak aktif *(sistem otomatis menolak menonaktifkan atau menurunkan role akun Super Admin milik sendiri)*.
    > [!IMPORTANT]
    > Sistem menjaga integritas referensi aktif: Cabang tidak bisa dinonaktifkan selama masih memiliki ruangan aktif; Divisi dan Jabatan tidak bisa dinonaktifkan selama masih dipakai karyawan aktif; Ruangan tidak bisa dinonaktifkan selama masih memiliki jadwal rapat mendatang.
-4. **Mengatur Branding & Kebijakan Sistem:**
+4. **Mengelola Role & Matriks Hak Akses (`/master/access`):**
+   - Buka **MasterData -> Hak Akses & Role** (`/master/access`):
+     - Klik **`+ Tambah Role Baru`** untuk menambah peran baru (misal *Manager*, *Resepsionis*, *Auditor*), mengubah nama role, atau menghapus role kustom yang tidak terpakai.
+     - Pilih salah satu role di panel kiri, lalu centang/cabut matriks **`Read` | `Create` | `Update` | `Delete` | `Print`** per menu aplikasi dan klik **Simpan Perubahan**.
+5. **Mengatur Branding & Kebijakan Sistem:**
    - Buka **Akun -> Pengaturan Sistem** (`/system-settings`):
      - Ubah **Nama Perusahaan**, unggah **Logo Perusahaan** (tampil di halaman login & loader), **Logo Aplikasi** (sidebar), dan **Icon / Favicon** (PNG/JPG/WEBP/ICO/SVG aman maks 2MB).
      - Atur **Batas Minimum Pemesanan Sebelum Rapat (Menit)** *(contoh: `15` menit sebelum jam mulai)* dan **Batas Maksimum Reservasi ke Depan (Hari)** *(contoh: maks `30` hari ke depan)*.

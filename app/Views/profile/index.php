@@ -163,7 +163,7 @@
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold text-dark"><?= t('profile_fullname') ?></label>
-                                    <?php if (in_array($user['role'], array('superadmin', 'admin'))): ?>
+                                    <?php if ((is_superadmin_role() || can_access_action('update', 'master/user')) && can_access_action('update', 'profile')): ?>
                                         <input type="text" class="form-control" name="full_name" value="<?= html_escape($user['full_name']) ?>" required>
                                     <?php else: ?>
                                         <input type="text" class="form-control bg-light" value="<?= html_escape($user['full_name']) ?>" readonly>

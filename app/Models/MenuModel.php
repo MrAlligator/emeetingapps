@@ -56,10 +56,11 @@ class MenuModel extends Model
                 menus.routes,
                 menus.icon
             ')
-            ->join('user_access ua', 'ua.menu_id = menus.id', 'left')
+            ->join('user_access ua', 'ua.menu_id = menus.id', 'inner')
             ->where('ua.roles', $role)
+            ->where('ua.read', 1)
             ->where('menus.parentid', $parentId)
-            ->where('menus.is_active', true)
+            ->where('menus.is_active', 1)
             ->orderBy('menus.id', 'ASC', true);
         return $builder->findAll();
     }

@@ -98,10 +98,12 @@
         <p class="text-secondary mb-0 small d-none d-sm-block"><?= esc($page_subtitle ?? t('meetings_subtitle')) ?></p>
     </div>
     <div>
-        <a href="<?= site_url('dashboard') ?>" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill shadow-xs" style="white-space: nowrap;">
-            <i class="ti ti-plus fs-6"></i>
-            <span class="small fw-semibold"><?= t('meetings_btn_book_new') ?></span>
-        </a>
+        <?php if (can_access_action('create', 'my-bookings') || can_access_action('create', 'dashboard')): ?>
+            <a href="<?= site_url('dashboard') ?>" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill shadow-xs" style="white-space: nowrap;">
+                <i class="ti ti-plus fs-6"></i>
+                <span class="small fw-semibold"><?= t('meetings_btn_book_new') ?></span>
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -265,9 +267,11 @@
                         <h6 class="fw-bold mb-0 text-dark"><?= t('tasks_modal_list_title') ?></h6>
                         <div class="text-secondary small" style="font-size:0.75rem;"><?= t('tasks_modal_list_desc') ?></div>
                     </div>
-                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs" id="btnToggleAddMeetingTask" onclick="toggleAddMeetingTaskCollapse()">
-                        <i class="ti ti-plus"></i> <span><?= t('task_add') ?></span>
-                    </button>
+                    <?php if (can_access_action('create', 'tasks')): ?>
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs" id="btnToggleAddMeetingTask" onclick="toggleAddMeetingTaskCollapse()">
+                            <i class="ti ti-plus"></i> <span><?= t('task_add') ?></span>
+                        </button>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Form Tambah Task (Collapse) -->
@@ -357,7 +361,7 @@
         timer: 2500,
         timerProgressBar: true
     });
-    const canPrintSlip = <?= can_access_action('print', 'my-bookings') ? 'true' : 'false' ?>;
+    const canPrintSlip = <?= !empty($can_print) ? 'true' : 'false' ?>;
     let myBookingsTable;
     let currentTimingFilter = 'all'; // 'all', 'upcoming', 'completed', 'cancelled'
     let currentRoleFilter = 'all'; // 'all', 'host', 'participant'
@@ -849,16 +853,15 @@
         const formData = new FormData(form);
         const btnSubmit = document.getElementById('btnSubmitCancel');
 
-        const isEn = '<?= ($current_lang ?? "indonesian") === "english" ? "1" : "0" ?>' === '1';
         Swal.fire({
-            title: isEn ? 'Cancel Meeting?' : 'Batalkan Rapat?',
-            text: isEn ? 'Room slot will be released immediately for other team members.' : 'Slot ruangan akan langsung dibebaskan untuk karyawan lain.',
+            title: <?= json_encode(t('cancel_modal_title', 'Batalkan Rapat?')) ?>,
+            text: <?= json_encode(t('cancel_modal_help', 'Slot ruangan akan langsung dibebaskan untuk karyawan lain.')) ?>,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc2626',
             cancelButtonColor: '#64748b',
-            confirmButtonText: isEn ? 'Yes, Cancel' : 'Ya, Batalkan',
-            cancelButtonText: isEn ? 'Back' : 'Kembali',
+            confirmButtonText: <?= json_encode(t('cancel_modal_btn_submit', 'Ya, Batalkan')) ?>,
+            cancelButtonText: <?= json_encode(t('btn_cancel', 'Batal')) ?>,
             reverseButtons: true
         }).then((result) => {
             if (result.isConfirmed) {
@@ -936,7 +939,11 @@
     // Meeting Tasks & Action Items Handlers
     // ==========================================
     const currentUserId = <?= (int) ($current_user['id'] ?? 0) ?>;
-    const currentUserRole = '<?= html_escape($current_user['role'] ?? 'employee') ?>';
+    const canManageAllMeetings = <?= can_access_action('update', 'all-meetings') ? 'true' : 'false' ?>;
+    const canUpdateOwnMeetings = <?= can_access_action('update', 'my-bookings') ? 'true' : 'false' ?>;
+    const canUpdateTasks = <?= can_access_action('update', 'tasks') ? 'true' : 'false' ?>;
+    const canDeleteTasks = <?= can_access_action('delete', 'tasks') ? 'true' : 'false' ?>;
+    const canDeleteAllMeetings = <?= can_access_action('delete', 'all-meetings') ? 'true' : 'false' ?>;
     let activeTaskBookingId = null;
 
     function openMeetingTasksModal(bookingId) {
@@ -1027,8 +1034,8 @@
 
             const isAssignee = (currentUserId === parseInt(t.assigned_to));
             const isCreator = (currentUserId === parseInt(t.created_by));
-            const canEdit = isAssignee || isCreator || canManageMeeting || currentUserRole === 'admin';
-            const canDel = isCreator || canManageMeeting || currentUserRole === 'admin';
+            const canEdit = canUpdateTasks && (isAssignee || isCreator || canManageMeeting || canManageAllMeetings);
+            const canDel = canDeleteTasks && (isCreator || canManageMeeting || canDeleteAllMeetings || canManageAllMeetings);
 
             let actionBtns = '';
             if (canEdit) {
@@ -1246,7 +1253,7 @@
 
                     const statusBadge = document.getElementById('notulensiModalStatusBadge');
                     const hasNotulensi = !!(b.notulensi && b.notulensi.trim().length > 0);
-                    const canSubmit = ((currentUserId === parseInt(b.user_id) || currentUserRole === 'admin') && b.status !== 'cancelled');
+                    const canSubmit = (((currentUserId === parseInt(b.user_id) && canUpdateOwnMeetings) || canManageAllMeetings) && b.status !== 'cancelled');
 
                     if (b.status === 'cancelled') {
                         statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1 fw-semibold';

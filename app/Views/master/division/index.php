@@ -53,10 +53,12 @@
         <p class="text-secondary mb-0 small"><?= t('departments_desc', 'Kelola daftar divisi dan departemen operasional perusahaan') ?></p>
     </div>
     <div>
-        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 rounded-pill shadow-xs w-100 w-sm-auto justify-content-center" style="min-height: 38px;" onclick="openCreateDeptModal()">
-            <i class="ti ti-plus fs-5"></i>
-            <span><?= t('departments_btn_add', 'Tambah Divisi') ?></span>
-        </button>
+        <?php if (can_access_action('create', 'master/division')): ?>
+            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 rounded-pill shadow-xs w-100 w-sm-auto justify-content-center" style="min-height: 38px;" onclick="openCreateDeptModal()">
+                <i class="ti ti-plus fs-5"></i>
+                <span><?= t('departments_btn_add', 'Tambah Divisi') ?></span>
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -246,21 +248,25 @@
                     className: 'text-end pe-3',
                     orderable: false,
                     render: function(data, type, row) {
+                        const canUpdate = <?= can_access_action('update', 'master/division') ? 'true' : 'false' ?>;
+                        const canDelete = <?= can_access_action('delete', 'master/division') ? 'true' : 'false' ?>;
                         const isActive = (row.is_active === 't' || row.is_active === true || row.is_active === 1 || row.is_active === '1');
                         const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= t('btn_activate') ?>';
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
 
-                        return `
-                            <div class="d-inline-flex gap-1">
-                                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit divisi" onclick="openEditDeptModal(${row.id})">
-                                    <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
-                                </button>
-                                <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleDeptStatus(${row.id})">
-                                    <i class="ti ${toggleIcon}"></i>
-                                </button>
-                            </div>
-                        `;
+                        const btns = [];
+                        if (canUpdate) {
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit divisi" onclick="openEditDeptModal(${row.id})">
+                                <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
+                            </button>`);
+                        }
+                        if (canDelete) {
+                            btns.push(`<button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" onclick="toggleDeptStatus(${row.id})">
+                                <i class="ti ${toggleIcon}"></i>
+                            </button>`);
+                        }
+                        return btns.length ? `<div class="d-inline-flex gap-1">${btns.join('')}</div>` : '<span class="text-muted small">-</span>';
                     }
                 }
             ],
@@ -347,14 +353,15 @@
                             ${d.description ? escapeHtml(d.description) : '<span class="text-muted fst-italic"><?= t('no_description') ?></span>'}
                         </div>
                     </div>
+                    ${(<?= can_access_action('update', 'master/division') || can_access_action('delete', 'master/division') ? 'true' : 'false' ?>) ? `
                     <div class="card-footer bg-light bg-opacity-50 border-top py-2 px-3 d-flex gap-2">
-                        <button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="toggleDeptStatus(${d.id})" style="font-size: 0.785rem;">
+                        ${(<?= can_access_action('delete', 'master/division') ? 'true' : 'false' ?>) ? `<button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="toggleDeptStatus(${d.id})" style="font-size: 0.785rem;">
                             <i class="ti ${toggleIcon}"></i> <span>${toggleTitle}</span>
-                        </button>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="openEditDeptModal(${d.id})" style="font-size: 0.785rem;">
+                        </button>` : ''}
+                        ${(<?= can_access_action('update', 'master/division') ? 'true' : 'false' ?>) ? `<button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="openEditDeptModal(${d.id})" style="font-size: 0.785rem;">
                             <i class="ti ti-edit"></i> <span><?= t('btn_edit', 'Edit') ?></span>
-                        </button>
-                    </div>
+                        </button>` : ''}
+                    </div>` : ''}
                 </div>
             `;
         });

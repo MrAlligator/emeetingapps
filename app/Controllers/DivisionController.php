@@ -77,12 +77,18 @@ class DivisionController extends BaseController
             ]);
         }
 
-        if (!empty($id) && !$isActive) {
-            if ($err = $this->activeUsageError((int) $id)) {
-                return $this->response->setStatusCode(409)->setJSON([
-                    'status'  => 'error',
-                    'message' => $err
-                ]);
+        if (!empty($id)) {
+            $existing = $this->divisionModel->find((int) $id);
+            if ($existing && !can_access_action('delete', 'master/division')) {
+                $isActive = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+            }
+            if (!$isActive) {
+                if ($err = $this->activeUsageError((int) $id)) {
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'status'  => 'error',
+                        'message' => $err
+                    ]);
+                }
             }
         }
 
@@ -113,7 +119,7 @@ class DivisionController extends BaseController
      */
     public function toggle($id): ResponseInterface
     {
-        if (!can_access_action('update', 'master/division')) {
+        if (!can_access_action('delete', 'master/division')) {
             return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mengubah status divisi.');
         }
 

@@ -2,10 +2,10 @@
 
 namespace App\Controllers;
 
-use App\Controllers\BaseController;
-use App\Services\BookingService;
-use App\Models\UserModel;
 use App\Models\BookingModel;
+use App\Models\UserModel;
+use App\Services\BookingService;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class BookingController extends BaseController
 {
@@ -16,8 +16,8 @@ class BookingController extends BaseController
     public function __construct()
     {
         $this->bookingService = new BookingService();
-        $this->userModel  = new UserModel();
-        $this->bookingModel = new BookingModel();
+        $this->userModel      = new UserModel();
+        $this->bookingModel   = new BookingModel();
     }
 
     public function index()
@@ -26,210 +26,90 @@ class BookingController extends BaseController
             return $this->show403(t('error_403_note'));
         }
 
-        $data = [
+        return view('bookings/index', [
             'page_title'      => t('nav_my_bookings'),
             'page_subtitle'   => t('meetings_subtitle', 'Kelola jadwal, kehadiran, dan notulensi rapat Anda'),
             'current_user'    => $this->currentUser,
             'can_print'       => can_access_action('print', 'my-bookings'),
             'ajax_url'        => site_url('my-bookings/get_data'),
             'is_all_meetings' => false,
-            'meetings'        => array()
-        ];
-
-        return view('bookings/index', $data);
+            'meetings'        => [],
+        ]);
     }
 
-    /**
-     * Menampilkan seluruh rapat perusahaan (All Meetings)
-     */
     public function all()
     {
         if (!can_access_action('read', 'all-meetings')) {
             return $this->show403(t('error_403_note'));
         }
 
-        $data = [
+        return view('bookings/index', [
             'page_title'      => t('meetings_title_all', 'Semua Rapat'),
             'page_subtitle'   => t('meetings_subtitle_all', 'Daftar seluruh agenda dan riwayat reservasi rapat perusahaan'),
             'current_user'    => $this->currentUser,
-            'can_print'       => can_access_action('print', 'my-bookings'),
+            'can_print'       => can_access_action('print', 'all-meetings') || can_access_action('print', 'my-bookings'),
             'ajax_url'        => site_url('all-meetings/get_data'),
             'is_all_meetings' => true,
-            'meetings'        => array()
-        ];
-
-        return view('bookings/index', $data);
+            'meetings'        => [],
+        ]);
     }
 
-    public function get_data()
+    public function get_data(): ResponseInterface
     {
         if (!can_access_action('read', 'my-bookings')) {
             return $this->show403(t('error_403_note'));
         }
 
-        $userId = (int) session('user_id');
-        $is_admin = in_array((string) session('role'), ['admin', 'superadmin', 'admin_ga', 'admin.ga'], true);
-        $now = date('Y-m-d H:i:s');
+        $userId   = (int) session('user_id');
         $meetings = $this->bookingModel->get_user_meetings($userId, 50);
 
-        $counts = array(
-            'all'             => count($meetings),
-            'upcoming'        => 0,
-            'completed'       => 0,
-            'pending_minutes' => 0,
-            'cancelled'       => 0
-        );
-
-        $rooms = array();
-
-        foreach ($meetings as &$m) {
-            $meeting_end   = $m['meeting_date'] . ' ' . $m['end_time'];
-            $meeting_start = $m['meeting_date'] . ' ' . $m['start_time'];
-
-            $is_host = ($m['user_role'] === 'host');
-            $can_edit = ($is_host || $is_admin);
-
-            if ($m['status'] === 'cancelled') {
-                $m['timing_state'] = 'cancelled';
-                $counts['cancelled']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            } elseif ($m['status'] === 'completed') {
-                $m['timing_state'] = 'completed'; // Selesai & Ada Notulensi
-                $counts['completed']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            } elseif ($meeting_end < $now) {
-                // Jam sudah terlewat tapi belum diisi notulensi
-                $m['timing_state'] = 'pending_minutes'; // Menunggu Notulensi
-                $counts['pending_minutes']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = $can_edit;
-            } elseif ($meeting_start <= $now && $meeting_end >= $now) {
-                // Sedang berlangsung
-                $m['timing_state'] = 'ongoing';
-                $counts['upcoming']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = $can_edit;
-                $m['can_submit_notulensi'] = $can_edit;
-            } else {
-                // Jadwal mendatang
-                $m['timing_state'] = 'upcoming';
-                $counts['upcoming']++;
-                $m['can_cancel'] = $can_edit;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            }
-
-            if (!empty($m['room_name']) && !in_array($m['room_name'], $rooms)) {
-                $rooms[] = $m['room_name'];
-            }
-        }
-        sort($rooms);
-
-        return $this->response->setJSON([
-            'status'    => 'success',
-            'counts'    => $counts,
-            'rooms'     => $rooms,
-            'can_print' => can_access_action('print', 'my-bookings'),
-            'data'      => $meetings
-        ]);
+        return $this->formatMeetingsResponse($meetings, can_access_action('print', 'my-bookings'));
     }
 
-    /**
-     * Mengambil JSON seluruh rapat (All Meetings)
-     */
-    public function get_all_data()
+    public function get_all_data(): ResponseInterface
     {
         if (!can_access_action('read', 'all-meetings')) {
             return $this->show403(t('error_403_note'));
         }
 
-        $userId = (int) session('user_id');
-        $is_admin = in_array((string) session('role'), ['admin', 'superadmin', 'admin_ga', 'admin.ga'], true);
-        $now = date('Y-m-d H:i:s');
+        $userId   = (int) session('user_id');
         $meetings = $this->bookingModel->getAllMeetings($userId, 100);
+        $canPrint = can_access_action('print', 'all-meetings') || can_access_action('print', 'my-bookings');
 
-        $counts = array(
-            'all'             => count($meetings),
-            'upcoming'        => 0,
-            'completed'       => 0,
-            'pending_minutes' => 0,
-            'cancelled'       => 0
-        );
-
-        $rooms = array();
-
-        foreach ($meetings as &$m) {
-            $meeting_end   = $m['meeting_date'] . ' ' . $m['end_time'];
-            $meeting_start = $m['meeting_date'] . ' ' . $m['start_time'];
-
-            $is_host = ($m['user_role'] === 'host');
-            $can_edit = ($is_host || $is_admin);
-
-            if ($m['status'] === 'cancelled') {
-                $m['timing_state'] = 'cancelled';
-                $counts['cancelled']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            } elseif ($m['status'] === 'completed') {
-                $m['timing_state'] = 'completed'; // Selesai & Ada Notulensi
-                $counts['completed']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            } elseif ($meeting_end < $now) {
-                // Jam sudah terlewat tapi belum diisi notulensi
-                $m['timing_state'] = 'pending_minutes'; // Menunggu Notulensi
-                $counts['pending_minutes']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = $can_edit;
-            } elseif ($meeting_start <= $now && $meeting_end >= $now) {
-                // Sedang berlangsung
-                $m['timing_state'] = 'ongoing';
-                $counts['upcoming']++;
-                $m['can_cancel'] = false;
-                $m['can_finish'] = $can_edit;
-                $m['can_submit_notulensi'] = $can_edit;
-            } else {
-                // Jadwal mendatang
-                $m['timing_state'] = 'upcoming';
-                $counts['upcoming']++;
-                $m['can_cancel'] = $can_edit;
-                $m['can_finish'] = false;
-                $m['can_submit_notulensi'] = false;
-            }
-
-            if (!empty($m['room_name']) && !in_array($m['room_name'], $rooms)) {
-                $rooms[] = $m['room_name'];
-            }
-        }
-        sort($rooms);
-
-        return $this->response->setJSON([
-            'status'    => 'success',
-            'counts'    => $counts,
-            'rooms'     => $rooms,
-            'can_print' => can_access_action('print', 'my-bookings'),
-            'data'      => $meetings
-        ]);
+        return $this->formatMeetingsResponse($meetings, $canPrint);
     }
 
     /**
-     * Menampilkan slip cetak ukuran kecil / sticky note untuk dipasang di pintu ruang rapat
-     *
-     * @param int $id ID Reservasi Rapat
-     * @return \CodeIgniter\HTTP\ResponseInterface|string
+     * Membatalkan jadwal rapat mendatang (oleh Host atau pemegang akses delete all-meetings)
      */
-    public function printSlip(int $id): \CodeIgniter\HTTP\ResponseInterface|string
+    public function cancel(): ResponseInterface
     {
-        // Keamanan: Hanya role yang memiliki hak akses 'print' pada menu my-bookings (Admin GA / Superadmin) yang diizinkan
-        if (!can_access_action('print', 'my-bookings')) {
+        if (!can_access_action('delete', 'my-bookings') && !can_access_action('delete', 'all-meetings')) {
+            return $this->show403(t('error_403_note'));
+        }
+
+        $bookingId = (int) $this->request->getPost('booking_id');
+        $reason    = trim((string) $this->request->getPost('reason'));
+        $userId    = (int) (session('user_id') ?? 0);
+
+        if ($bookingId <= 0) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => t('meeting_id_invalid', 'ID rapat tidak valid.'),
+            ]);
+        }
+
+        $canCancelAll = can_access_action('delete', 'all-meetings');
+        $result       = $this->bookingService->cancelBooking($bookingId, $userId, $reason, $canCancelAll);
+
+        return $this->response
+            ->setStatusCode($result['success'] ? 200 : 400)
+            ->setJSON($result);
+    }
+
+    public function printSlip(int $id): ResponseInterface|string
+    {
+        if (!can_access_action('print', 'my-bookings') && !can_access_action('print', 'all-meetings')) {
             return $this->show403(t('error_403_note'));
         }
 
@@ -241,5 +121,77 @@ class BookingController extends BaseController
             'feature_title' => 'Cetak Slip Pintu Thermal & QR Pass',
             'feature_desc'  => 'Modul cetak tiket konfirmasi pintu 80mm ber-QR Code dikunci pada Edisi Demo Portofolio.',
         ]));
+    }
+
+    private function formatMeetingsResponse(array $meetings, bool $canPrint): ResponseInterface
+    {
+        $canUpdateOwn = can_access_action('update', 'my-bookings');
+        $canCancelOwn = can_access_action('delete', 'my-bookings');
+        $canUpdateAll = can_access_action('update', 'all-meetings');
+        $canCancelAll = can_access_action('delete', 'all-meetings');
+        $now          = date('Y-m-d H:i:s');
+
+        $counts = [
+            'all'             => count($meetings),
+            'upcoming'        => 0,
+            'completed'       => 0,
+            'pending_minutes' => 0,
+            'cancelled'       => 0,
+        ];
+        $rooms = [];
+
+        foreach ($meetings as &$m) {
+            $meetingEnd   = $m['meeting_date'] . ' ' . $m['end_time'];
+            $meetingStart = $m['meeting_date'] . ' ' . $m['start_time'];
+            $isHost       = ($m['user_role'] === 'host');
+            $canEdit      = ($isHost && $canUpdateOwn) || $canUpdateAll;
+            $canCancel    = ($isHost && $canCancelOwn) || $canCancelAll;
+
+            if ($m['status'] === 'cancelled') {
+                $m['timing_state']          = 'cancelled';
+                $counts['cancelled']++;
+                $m['can_cancel']            = false;
+                $m['can_finish']            = false;
+                $m['can_submit_notulensi']  = false;
+            } elseif ($m['status'] === 'completed') {
+                $m['timing_state']          = 'completed';
+                $counts['completed']++;
+                $m['can_cancel']            = false;
+                $m['can_finish']            = false;
+                $m['can_submit_notulensi']  = false;
+            } elseif ($meetingEnd < $now) {
+                $m['timing_state']          = 'pending_minutes';
+                $counts['pending_minutes']++;
+                $m['can_cancel']            = false;
+                $m['can_finish']            = false;
+                $m['can_submit_notulensi']  = $canEdit;
+            } elseif ($meetingStart <= $now && $meetingEnd >= $now) {
+                $m['timing_state']          = 'ongoing';
+                $counts['upcoming']++;
+                $m['can_cancel']            = false;
+                $m['can_finish']            = $canEdit;
+                $m['can_submit_notulensi']  = $canEdit;
+            } else {
+                $m['timing_state']          = 'upcoming';
+                $counts['upcoming']++;
+                $m['can_cancel']            = $canCancel;
+                $m['can_finish']            = false;
+                $m['can_submit_notulensi']  = false;
+            }
+
+            if (!empty($m['room_name']) && !in_array($m['room_name'], $rooms, true)) {
+                $rooms[] = $m['room_name'];
+            }
+        }
+        unset($m);
+        sort($rooms);
+
+        return $this->response->setJSON([
+            'status'    => 'success',
+            'counts'    => $counts,
+            'rooms'     => $rooms,
+            'can_print' => $canPrint,
+            'data'      => $meetings,
+        ]);
     }
 }

@@ -84,12 +84,18 @@ class PositionController extends BaseController
             ]);
         }
 
-        if (!empty($id) && !$isActive) {
-            if ($err = $this->activeUsageError((int) $id)) {
-                return $this->response->setStatusCode(409)->setJSON([
-                    'status'  => 'error',
-                    'message' => $err,
-                ]);
+        if (!empty($id)) {
+            $existing = $this->positionModel->find((int) $id);
+            if ($existing && !can_access_action('delete', 'master/position')) {
+                $isActive = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+            }
+            if (!$isActive) {
+                if ($err = $this->activeUsageError((int) $id)) {
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'status'  => 'error',
+                        'message' => $err,
+                    ]);
+                }
             }
         }
 
@@ -120,7 +126,7 @@ class PositionController extends BaseController
      */
     public function toggle($id): ResponseInterface
     {
-        if (!can_access_action('update', 'master/position')) {
+        if (!can_access_action('delete', 'master/position')) {
             return $this->show403('Akses ditolak: Anda tidak memiliki wewenang untuk mengubah status jabatan.');
         }
 

@@ -90,10 +90,12 @@
                 <?php endif; ?>
             </select>
         </div>
-        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3" style="min-height: 38px;" onclick="openCreateModal()">
-            <i class="ti ti-plus fs-5"></i>
-            <span><?= t('rooms_btn_add') ?></span>
-        </button>
+        <?php if (can_access_action('create', 'master/room')): ?>
+            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3" style="min-height: 38px;" onclick="openCreateModal()">
+                <i class="ti ti-plus fs-5"></i>
+                <span><?= t('rooms_btn_add') ?></span>
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -488,7 +490,6 @@
                     data: 'is_active',
                     render: function(isActive) {
                         const active = (isActive === true || isActive == 1 || isActive === 't' || isActive === 'true');
-                        const isEn = '<?= ($current_lang ?? "indonesian") === "english" ? "1" : "0" ?>' === '1';
                         if (active) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle"><?= t('status_active') ?></span>`;
                         } else {
@@ -501,21 +502,25 @@
                     className: 'text-end pe-3',
                     orderable: false,
                     render: function(data, type, row) {
+                        const canUpdate = <?= can_access_action('update', 'master/room') ? 'true' : 'false' ?>;
+                        const canDelete = <?= can_access_action('delete', 'master/room') ? 'true' : 'false' ?>;
                         const active = (row.is_active === true || row.is_active == 1 || row.is_active === 't' || row.is_active === 'true');
                         const toggleTitle = active ? "<?= t('branch_confirmation_disable', 'Nonaktifkan') ?>" : "<?= t('branch_confirmation_enable', 'Aktifkan') ?>";
                         const toggleClass = active ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = active ? 'ti-toggle-right' : 'ti-toggle-left';
 
-                        return `
-                            <div class="d-inline-flex gap-1">
-                                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="<?= t('btn_edit', 'Edit') ?>" onclick="openEditModalById(${row.id})">
-                                    <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
-                                </button>
-                                <button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" data-name="${escapeHtml(row.name)}" onclick="toggleRoomStatusAjax(${parseInt(row.id, 10)}, this.dataset.name, ${active})">
-                                    <i class="ti ${toggleIcon}"></i>
-                                </button>
-                            </div>
-                        `;
+                        const btns = [];
+                        if (canUpdate) {
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" title="<?= t('btn_edit', 'Edit') ?>" onclick="openEditModalById(${row.id})">
+                                <i class="ti ti-edit"></i> <?= t('btn_edit', 'Edit') ?>
+                            </button>`);
+                        }
+                        if (canDelete) {
+                            btns.push(`<button type="button" class="btn ${toggleClass} btn-sm py-1 px-2" title="${toggleTitle}" data-name="${escapeHtml(row.name)}" onclick="toggleRoomStatusAjax(${parseInt(row.id, 10)}, this.dataset.name, ${active})">
+                                <i class="ti ${toggleIcon}"></i>
+                            </button>`);
+                        }
+                        return btns.length ? `<div class="d-inline-flex gap-1">${btns.join('')}</div>` : '<span class="text-muted small">-</span>';
                     }
                 }
             ],
@@ -548,7 +553,9 @@
                 // Render kartu mobile secara otomatis untuk browser Android / layar kecil
                 try {
                     const api = this.api();
-                    allFilteredRooms = api.rows({ search: 'applied' }).data().toArray();
+                    allFilteredRooms = api.rows({
+                        search: 'applied'
+                    }).data().toArray();
                     renderMobileRoomCards();
                 } catch (e) {
                     console.error('Error rendering mobile room cards:', e);
@@ -632,14 +639,15 @@
                             ${facHtml}
                         </div>
                     </div>
+                    ${(<?= can_access_action('update', 'master/room') || can_access_action('delete', 'master/room') ? 'true' : 'false' ?>) ? `
                     <div class="card-footer bg-light bg-opacity-50 border-top py-2 px-3 d-flex gap-2">
-                        <button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" data-name="${escapeHtml(r.name)}" onclick="toggleRoomStatusAjax(${parseInt(r.id, 10)}, this.dataset.name, ${active})" style="font-size: 0.785rem;">
+                        ${(<?= can_access_action('delete', 'master/room') ? 'true' : 'false' ?>) ? `<button type="button" class="btn ${toggleClass} btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" data-name="${escapeHtml(r.name)}" onclick="toggleRoomStatusAjax(${parseInt(r.id, 10)}, this.dataset.name, ${active})" style="font-size: 0.785rem;">
                             <i class="ti ${toggleIcon}"></i> <span>${toggleLabel}</span>
-                        </button>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="openEditModalById(${r.id})" style="font-size: 0.785rem;">
+                        </button>` : ''}
+                        ${(<?= can_access_action('update', 'master/room') ? 'true' : 'false' ?>) ? `<button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1.5 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs" onclick="openEditModalById(${r.id})" style="font-size: 0.785rem;">
                             <i class="ti ti-edit"></i> <span><?= t('btn_edit', 'Edit') ?></span>
-                        </button>
-                    </div>
+                        </button>` : ''}
+                    </div>` : ''}
                 </div>
             `;
         });

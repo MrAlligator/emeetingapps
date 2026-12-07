@@ -79,12 +79,18 @@ class BranchController extends BaseController
             ]);
         }
 
-        if (!empty($id) && !$is_active) {
-            if ($err = $this->activeUsageError((int) $id)) {
-                return $this->response->setStatusCode(409)->setJSON([
-                    'status'  => 'error',
-                    'message' => $err
-                ]);
+        if (!empty($id)) {
+            $existing = $this->branchModel->find((int) $id);
+            if ($existing && !can_access_action('delete', 'master/branch')) {
+                $is_active = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+            }
+            if (!$is_active) {
+                if ($err = $this->activeUsageError((int) $id)) {
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'status'  => 'error',
+                        'message' => $err
+                    ]);
+                }
             }
         }
 
@@ -116,7 +122,7 @@ class BranchController extends BaseController
      */
     public function toggle($id)
     {
-        if (!can_access_action('update', 'master/branch')) {
+        if (!can_access_action('delete', 'master/branch')) {
             return $this->show403(t('error_403_note'));
         }
 

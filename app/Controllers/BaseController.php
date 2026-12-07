@@ -22,8 +22,6 @@ use Psr\Log\LoggerInterface;
  */
 abstract class BaseController extends Controller
 {
-    protected $systemModel;
-
     /**
      * Data user yang sedang login saat ini (lengkap dari session).
      * Dapat langsung dipanggil di controller mana pun dengan $this->currentUser.
@@ -49,7 +47,6 @@ abstract class BaseController extends Controller
 
         // Caution: Do not edit this line.
         parent::initController($request, $response, $logger);
-        $this->systemModel = model(\App\Models\SystemModel::class);
         $this->currentUser = current_user();
 
         // Preload any models, libraries, etc, here.

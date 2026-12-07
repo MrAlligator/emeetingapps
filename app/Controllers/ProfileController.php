@@ -38,6 +38,13 @@ class ProfileController extends BaseController
      */
     public function uploadAvatar(): ResponseInterface
     {
+        if (!can_access_action('update', 'profile')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => t('error_403_note'),
+            ]);
+        }
+
         $userId = (int) ($this->currentUser['id'] ?? session('user_id'));
         if ($userId <= 0) {
             return $this->response->setJSON([
@@ -130,6 +137,13 @@ class ProfileController extends BaseController
      */
     public function removeAvatar(): ResponseInterface
     {
+        if (!can_access_action('update', 'profile')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => t('error_403_note'),
+            ]);
+        }
+
         $userId = (int) ($this->currentUser['id'] ?? session('user_id'));
         if ($userId <= 0) {
             return $this->response->setJSON([
@@ -165,6 +179,13 @@ class ProfileController extends BaseController
      */
     public function updateInfo(): ResponseInterface
     {
+        if (!can_access_action('update', 'profile')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => t('error_403_note'),
+            ]);
+        }
+
         $userId = (int) ($this->currentUser['id'] ?? session('user_id'));
         if ($userId <= 0) {
             return $this->response->setJSON([
@@ -189,9 +210,8 @@ class ProfileController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        // Superadmin & Admin dapat mengubah nama lengkap
-        $role = $this->currentUser['role'] ?? session('role');
-        if (in_array($role, ['superadmin', 'admin', 'admin_ga'], true)) {
+        // Superadmin atau role dengan akses update master/user dapat mengubah nama lengkap
+        if (is_superadmin_role() || can_access_action('update', 'master/user')) {
             $fullName = trim((string) $this->request->getPost('full_name'));
             if (! empty($fullName)) {
                 $updateData['full_name'] = $fullName;
@@ -212,6 +232,13 @@ class ProfileController extends BaseController
      */
     public function changePassword(): ResponseInterface
     {
+        if (!can_access_action('update', 'profile')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => t('error_403_note'),
+            ]);
+        }
+
         $userId = (int) ($this->currentUser['id'] ?? session('user_id'));
         if ($userId <= 0) {
             return $this->response->setJSON([

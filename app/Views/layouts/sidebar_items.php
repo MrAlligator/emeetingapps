@@ -1,10 +1,11 @@
 <ul class="nav flex-column">
     <?php if (!empty($pmenus)): ?>
         <?php foreach ($pmenus as $m): ?>
+            <?php $chMenus = $cmenus[$m['id']] ?? []; ?>
+            <?php if (empty($chMenus)) continue; ?>
             <li class="px-4 py-2">
                 <small class="nav-text"><?= t($m['text_key']) ?></small>
             </li>
-            <?php $chMenus = $cmenus[$m['id']] ?>
             <?php foreach ($chMenus as $cm) : ?>
                 <?php
                 $route    = trim($cm['routes'] ?? '', '/');
