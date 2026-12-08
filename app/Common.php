@@ -294,20 +294,14 @@ if (! function_exists('can_access_action')) {
 
 if (! function_exists('app_setting')) {
     /**
-     * Ambil nilai pengaturan sistem dari cache/DB (0 query berulang)
+     * Ambil nilai pengaturan sistem dari memori per-request (1 query ringan per request, selalu sinkron dengan DB)
      */
     function app_setting(string $key, ?string $default = null): ?string
     {
         static $settings = null;
 
         if ($settings === null) {
-            $cached = cache('app_system_settings');
-            if (is_array($cached)) {
-                $settings = $cached;
-            } else {
-                $settings = model(\App\Models\SettingModel::class)->getAllKeyValue();
-                cache()->save('app_system_settings', $settings, 3600);
-            }
+            $settings = model(\App\Models\SettingModel::class)->getAllKeyValue();
         }
 
         return isset($settings[$key]) && $settings[$key] !== '' ? (string) $settings[$key] : $default;
@@ -368,11 +362,21 @@ if (! function_exists('is_safe_upload_file')) {
         }
 
         $blockedMimes = [
-            'text/x-php', 'application/x-httpd-php', 'application/x-php', 'text/php',
-            'text/html', 'application/xhtml+xml',
-            'text/javascript', 'application/javascript', 'application/x-javascript',
-            'application/x-msdownload', 'application/x-dosexec', 'application/x-executable',
-            'application/x-sh', 'application/x-bat', 'application/x-csh',
+            'text/x-php',
+            'application/x-httpd-php',
+            'application/x-php',
+            'text/php',
+            'text/html',
+            'application/xhtml+xml',
+            'text/javascript',
+            'application/javascript',
+            'application/x-javascript',
+            'application/x-msdownload',
+            'application/x-dosexec',
+            'application/x-executable',
+            'application/x-sh',
+            'application/x-bat',
+            'application/x-csh',
         ];
         if (in_array($mime, $blockedMimes, true) || ($ext !== 'svg' && $mime === 'image/svg+xml')) {
             return false;

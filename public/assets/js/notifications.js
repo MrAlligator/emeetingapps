@@ -257,14 +257,20 @@
         });
     }
 
+    function csrfHeaders() {
+        const hdrs = { 'X-Requested-With': 'XMLHttpRequest' };
+        if (window.CSRF_TOKEN) {
+            hdrs[window.CSRF_HEADER || 'X-CSRF-TOKEN'] = window.CSRF_TOKEN;
+        }
+        return hdrs;
+    }
+
     // Mark single notification read
     function markNotificationRead(id) {
         fetch(`${BASE_URL}/notifications/mark-read/${id}`, {
             method: 'POST',
             keepalive: true,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: csrfHeaders()
         })
             .then(res => res.json())
             .then(data => {
@@ -279,9 +285,7 @@
     function markAllNotificationsRead() {
         fetch(`${BASE_URL}/notifications/mark-all-read`, {
             method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: csrfHeaders()
         })
             .then(res => res.json())
             .then(data => {

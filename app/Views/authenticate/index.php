@@ -135,4 +135,4 @@ $isEn = ($active_lang === 'en');
 
 </body>
 
-</html>""
+</html>

@@ -5,6 +5,8 @@
     <meta charset="UTF-8" />
     <title><?= t('system_title') ?><?= app_setting('company_name') ? ' - ' . html_escape(app_setting('company_name')) : '' ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-header" content="<?= esc(csrf_header()) ?>">
+    <meta name="csrf-token" content="<?= esc(csrf_hash()) ?>">
     <link href="<?= company_asset_url('company_icon', 'assets/images/default-icon.svg') ?>" rel="icon">
     <link rel="manifest" href="<?= base_url('assets/site.webmanifest') ?>">
 
@@ -19,6 +21,47 @@
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        // Global Same-Origin CSRF Header Protection for fetch() and jQuery $.ajax()
+        window.CSRF_HEADER = <?= json_encode(csrf_header(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        window.CSRF_TOKEN = <?= json_encode(csrf_hash(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        (function() {
+            const unsafeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+            if (typeof window.fetch === 'function') {
+                const _origFetch = window.fetch.bind(window);
+                window.fetch = function(input, init) {
+                    init = init ? Object.assign({}, init) : {};
+                    const method = String(init.method || (input && input.method) || 'GET').toUpperCase();
+                    if (unsafeMethods.includes(method) && window.CSRF_TOKEN) {
+                        try {
+                            const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                            const target = new URL(rawUrl, window.location.href);
+                            if (target.origin === window.location.origin) {
+                                const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined) || {});
+                                if (!headers.has(window.CSRF_HEADER)) {
+                                    headers.set(window.CSRF_HEADER, window.CSRF_TOKEN);
+                                }
+                                if (!headers.has('X-Requested-With')) {
+                                    headers.set('X-Requested-With', 'XMLHttpRequest');
+                                }
+                                init.headers = headers;
+                            }
+                        } catch (e) {}
+                    }
+                    return _origFetch(input, init);
+                };
+            }
+            if (typeof window.jQuery !== 'undefined') {
+                window.jQuery.ajaxSetup({
+                    beforeSend: function(xhr, settings) {
+                        const method = String((settings && settings.type) || 'GET').toUpperCase();
+                        if (unsafeMethods.includes(method) && !settings.crossDomain && window.CSRF_TOKEN) {
+                            xhr.setRequestHeader(window.CSRF_HEADER, window.CSRF_TOKEN);
+                        }
+                    }
+                });
+            }
+        })();
+
         // Cegah SweetAlert2 merusak tinggi/scroll Bootstrap Modal saat alert muncul & ditutup (terutama di Android)
         if (typeof Swal !== 'undefined') {
             const _origSwalFire = Swal.fire.bind(Swal);

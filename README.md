@@ -20,11 +20,12 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 - **Live branch availability, cancellation & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers can cancel upcoming bookings with a recorded reason (`/my-bookings/cancel`, notifying invited participants automatically) or trigger early checkout (`finish-early`) during a meeting to release the room back to the pool immediately.
 - **Meeting minutes & action-item tracking:** Organizers attach meeting materials, record minutes directly on the booking, and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates, status tracking, and in-app inbox notifications.
 - **Dynamic Role & Permission Matrix UI (`/master/access`):** Superadmins can create custom roles, rename or delete unused roles, and toggle per-menu permissions (`create`, `read`, `update`, `delete`, `print`) live in the browser without editing SQL. Includes responsive mobile permission chip cards, per-request permission caching, separation of `update` vs. `delete` (activation toggle) across master data, privilege-escalation checks, and anti-lockout guards that prevent Superadmin from revoking its own administrative access.
-- **Bilingual UI (EN / ID):** Runtime language switching backed by a database translation dictionary (`app_translations`).
+- **Bilingual UI (EN / ID):** Complete runtime language switching across views, real-time AJAX polling, SweetAlert dialogs, validation messages, and notifications, backed by a 779-key database translation dictionary (`app_translations`), a JSON-safe `jt()` script helper, and automatic translation cache invalidation on locale switch.
 - **Defense-in-depth application security:**
+  - **Global session-backed CSRF & input sanitization:** Enforces server-side session CSRF tokens across all state-changing web routes (`POST`, `PUT`, `PATCH`, `DELETE`, exempting stateless Bearer-token `/api/v1/*` endpoints) with an automatic same-origin `X-CSRF-TOKEN` header guard for `fetch()` and jQuery `$.ajax()`, paired with CodeIgniter's `InvalidChars` filter to block null-byte (`\0`) and malformed UTF-8 payloads.
   - **Binary magic-byte upload validation:** Meeting attachments and profile avatars inspect the first 4 KB of file bytes and format signatures (`%PDF-`, ZIP/OOXML, OLE2, image headers) to block disguised executables (`MZ`, `ELF`, shebangs) and embedded PHP payloads, strip SVG script vectors, and store uploads under CSPRNG random hex filenames.
   - **Dual web-server upload hardening:** Ships both `public/uploads/.htaccess` (Apache) and `public/uploads/web.config` (Windows IIS) to disable script execution and enforce `X-Content-Type-Options: nosniff`.
-  - **XSS, rate-limiting & session hygiene:** Rate limiting on login and booking endpoints, context-aware DOM/JSON escaping, URL-scheme allowlisting on notification links, HTTP security headers, and automatic revocation of active Remember-Me and API tokens upon password change.
+  - **XSS, rate-limiting & session hygiene:** Session ID and CSRF hash rotation upon login (preventing session fixation), rate limiting on login and booking endpoints, context-aware DOM/JSON escaping, URL-scheme allowlisting on notification links, HTTP security headers, and automatic revocation of active Remember-Me and API tokens upon password change.
 
 ## Tech Stack
 
@@ -53,7 +54,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 2. **Initialize the SQL Server database**
    Execute the two SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
-   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, EN/ID translations, sample branch/room data, and demo accounts.
+   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 779 EN/ID translations, sample branch/room data, and demo accounts.
 
 3. **Configure environment variables**
    ```bash

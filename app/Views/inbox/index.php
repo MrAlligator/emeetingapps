@@ -322,7 +322,8 @@
                 fetch(`${BASE_URL}/tasks/update-status`, {
                         method: 'POST',
                         headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
+                            'X-Requested-With': 'XMLHttpRequest',
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || <?= json_encode(csrf_hash()) ?>
                         },
                         body: formData
                     })
@@ -338,7 +339,8 @@
                                 fetch(`${BASE_URL}/notifications/mark-read/${notifId}`, {
                                     method: 'POST',
                                     headers: {
-                                        'X-Requested-With': 'XMLHttpRequest'
+                                        'X-Requested-With': 'XMLHttpRequest',
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || <?= json_encode(csrf_hash()) ?>
                                     }
                                 });
                                 const unreadTag = document.getElementById(`unread-tag-${notifId}`);
@@ -380,7 +382,8 @@
                         method: 'POST',
                         keepalive: true,
                         headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
+                            'X-Requested-With': 'XMLHttpRequest',
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || <?= json_encode(csrf_hash()) ?>
                         }
                     })
                     .then(res => res.json())
@@ -411,7 +414,8 @@
                 fetch(`${BASE_URL}/notifications/mark-all-read`, {
                         method: 'POST',
                         headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
+                            'X-Requested-With': 'XMLHttpRequest',
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || <?= json_encode(csrf_hash()) ?>
                         }
                     })
                     .then(res => res.json())
@@ -440,7 +444,8 @@
                 fetch(`${BASE_URL}/notifications/delete/${notifId}`, {
                         method: 'POST',
                         headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
+                            'X-Requested-With': 'XMLHttpRequest',
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || <?= json_encode(csrf_hash()) ?>
                         }
                     })
                     .then(res => res.json())

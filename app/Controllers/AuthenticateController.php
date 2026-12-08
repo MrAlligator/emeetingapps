@@ -71,6 +71,9 @@ class AuthenticateController extends BaseController
 
         $userdata = $this->userModel->getUserDetailById($user['id']);
 
+        session()->regenerate(true);
+        service('security')->generateHash();
+
         session()->set([
             // Standard / Full keys
             'id'              => $userdata['id'],
