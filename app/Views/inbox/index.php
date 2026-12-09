@@ -135,6 +135,12 @@
                         $badgeClass = 'bg-primary-subtle text-primary border border-primary-subtle';
                         $iconClass = 'ti-calendar-event';
                         $iconBg = 'bg-primary-subtle text-primary';
+                    } elseif ($type === 'meeting_updated') {
+                        $borderAccent = '#0284c7';
+                        $badgeText = t('notif_badge_updated', 'Jadwal Diubah');
+                        $badgeClass = 'bg-info-subtle text-info border border-info-subtle';
+                        $iconClass = 'ti-calendar-time';
+                        $iconBg = 'bg-info-subtle text-info';
                     } elseif ($type === 'task_assigned') {
                         $borderAccent = '#f59e0b';
                         $badgeText = t('new_task');
@@ -249,11 +255,11 @@
                                                 </a>
                                             <?php endif; ?>
 
-                                        <?php elseif ($type === 'meeting_invite' || $type === 'notulensi_published'): ?>
+                                        <?php elseif ($type === 'meeting_invite' || $type === 'meeting_updated' || $type === 'notulensi_published'): ?>
                                             <a href="<?= site_url('dashboard?booking_id=' . (int) $n['reference_id']) ?>"
                                                 class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5 shadow-xs btn-open-meeting"
                                                 data-id="<?= (int) $n['id'] ?>" style="font-size: 0.8125rem;">
-                                                <i class="ti ti-calendar-event"></i>
+                                                <i class="ti <?= ($type === 'meeting_updated') ? 'ti-calendar-time' : 'ti-calendar-event' ?>"></i>
                                                 <span><?= ($type === 'notulensi_published') ? t('read_notulen') : t('see_meeting_schedule') ?></span>
                                             </a>
 

@@ -67,7 +67,9 @@ class NotificationModel extends Model
         if ($filter === 'unread') {
             $builder->where('is_read', false);
         } elseif ($filter === 'meeting_invite') {
-            $builder->where('type', 'meeting_invite');
+            $builder->whereIn('type', ['meeting_invite', 'meeting_updated']);
+        } elseif ($filter === 'meeting_updated') {
+            $builder->where('type', 'meeting_updated');
         } elseif ($filter === 'task_assigned') {
             $builder->where('type', 'task_assigned');
         } elseif ($filter === 'notulensi_published') {

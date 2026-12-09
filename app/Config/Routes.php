@@ -25,6 +25,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     // Endpoint AJAX Dashboard lainnya
     $routes->post('dashboard/check_slot', 'DashboardController::checkSlot');
     $routes->post('dashboard/book', 'DashboardController::book');
+    $routes->post('dashboard/update-booking', 'DashboardController::updateBooking');
     $routes->get('dashboard/detail/(:num)', 'DashboardController::detail/$1');
     $routes->post('dashboard/submit-notulensi', 'DashboardController::submitNotulensi');
     $routes->post('dashboard/finish-early', 'DashboardController::finishEarly');

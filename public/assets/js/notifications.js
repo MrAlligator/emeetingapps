@@ -14,6 +14,7 @@
         yesterday: 'Kemarin',
         days_ago: 'hari lalu',
         invitation: 'Undangan',
+        updated: 'Jadwal Diubah',
         tasks: 'Tugas',
         notes: 'Notulensi',
         cancelled: 'Dibatalkan',
@@ -57,6 +58,13 @@
                     iconBg: 'bg-primary-subtle text-primary',
                     badgeText: i18n.invitation,
                     badgeClass: 'bg-primary-subtle text-primary border border-primary-subtle'
+                };
+            case 'meeting_updated':
+                return {
+                    icon: 'ti-calendar-time',
+                    iconBg: 'bg-info-subtle text-info',
+                    badgeText: i18n.updated || 'Jadwal Diubah',
+                    badgeClass: 'bg-info-subtle text-info border border-info-subtle'
                 };
             case 'task_assigned':
                 return {

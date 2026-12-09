@@ -30,8 +30,9 @@ class BookingService
         // Standarisasi format jam ke H:i:s
         $startTime = substr($startTime, 0, 5) . ':00';
         $endTime   = substr($endTime, 0, 5) . ':00';
+        $existingBooking = !empty($excludeId) ? $this->bookingModel->find($excludeId) : null;
 
-        if ($timeError = $this->validateBookingTimeWindow($meetingDate, $startTime, $endTime)) {
+        if ($timeError = $this->validateBookingTimeWindow($meetingDate, $startTime, $endTime, $existingBooking)) {
             return [
                 'has_conflict' => true,
                 'conflicts'    => [],
@@ -178,6 +179,159 @@ class BookingService
             'booking_id'   => $result['booking_id'],
             'booking_code' => $bookingCode,
             'message'      => t('alert_booking_success'),
+        ];
+    }
+
+    /**
+     * Memperbarui / menjadwalkan ulang rapat tanpa harus membatalkan & membuat ulang
+     */
+    public function updateBooking(int $bookingId, int $actorUserId, array $data, array $participantIds = [], bool $isAdmin = false): array
+    {
+        $booking = $this->bookingModel->getBookingById($bookingId);
+        if (!$booking) {
+            return ['success' => false, 'message' => t('booking_not_found')];
+        }
+
+        $hostUserId = (int) ($booking['user_id'] ?? 0);
+        if (!$isAdmin && $hostUserId !== $actorUserId) {
+            return [
+                'success' => false,
+                'message' => t('booking_edit_denied', 'Akses ditolak: Hanya penyelenggara rapat atau Admin yang dapat mengubah jadwal rapat ini.'),
+            ];
+        }
+
+        $existingEndTs = strtotime($booking['meeting_date'] . ' ' . $booking['end_time']);
+        if (in_array($booking['status'], ['cancelled', 'completed'], true) || ($existingEndTs !== false && $existingEndTs <= time())) {
+            return [
+                'success' => false,
+                'message' => t('booking_edit_locked_state', 'Rapat yang sudah selesai atau dibatalkan tidak dapat diubah jadwalnya.'),
+            ];
+        }
+
+        $roomId      = (int) ($data['room_id'] ?? 0);
+        $title       = trim($data['title'] ?? '');
+        $agenda      = trim($data['agenda'] ?? '');
+        $meetingDate = trim($data['meeting_date'] ?? '');
+        $startTime   = trim($data['start_time'] ?? '');
+        $endTime     = trim($data['end_time'] ?? '');
+
+        if (empty($roomId) || empty($title) || empty($meetingDate) || empty($startTime) || empty($endTime)) {
+            return [
+                'success' => false,
+                'message' => t('required_all'),
+            ];
+        }
+
+        $startTime = substr($startTime, 0, 5) . ':00';
+        $endTime   = substr($endTime, 0, 5) . ':00';
+
+        if ($timeError = $this->validateBookingTimeWindow($meetingDate, $startTime, $endTime, $booking)) {
+            return [
+                'success' => false,
+                'message' => $timeError,
+            ];
+        }
+
+        $room = $this->roomModel->find($roomId);
+        $roomChanged = ((int) $booking['room_id'] !== $roomId);
+        if (!$room || ($roomChanged && empty($room['is_active']))) {
+            return [
+                'success' => false,
+                'message' => t('room_not_found'),
+            ];
+        }
+
+        $updatePayload = [
+            'room_id'         => $roomId,
+            'title'           => $title,
+            'agenda'          => $agenda,
+            'meeting_date'    => $meetingDate,
+            'start_time'      => $startTime,
+            'end_time'        => $endTime,
+            'things_to_bring' => array_key_exists('things_to_bring', $data) && $data['things_to_bring'] !== null
+                ? trim((string) $data['things_to_bring'])
+                : null,
+        ];
+
+        if (array_key_exists('attachment_file', $data)) {
+            $updatePayload['attachment_file'] = $data['attachment_file'];
+            $updatePayload['attachment_name'] = $data['attachment_name'] ?? null;
+        }
+
+        $oldSlot = [
+            'room_id'      => (int) $booking['room_id'],
+            'meeting_date' => (string) $booking['meeting_date'],
+        ];
+
+        $result = $this->bookingModel->updateBooking($bookingId, $updatePayload, $participantIds, $oldSlot);
+
+        if (!$result['success']) {
+            if (!empty($result['conflicts'])) {
+                $c = $result['conflicts'][0];
+                return [
+                    'success'   => false,
+                    'conflicts' => $result['conflicts'],
+                    'message'   => sprintf(
+                        t('alert_booking_failed'),
+                        $c['title'],
+                        $c['host_name'] ?? t('other_organizer', 'Penyelenggara lain'),
+                        substr($c['start_time'], 0, 5),
+                        substr($c['end_time'], 0, 5)
+                    ),
+                ];
+            }
+            return [
+                'success' => false,
+                'message' => $result['message'] ?? t('failed_connection'),
+            ];
+        }
+
+        $notifData = [
+            'title'        => $title,
+            'room_name'    => $room['name'] ?? ($booking['room_name'] ?? t('rooms_title', 'Ruang Rapat')),
+            'meeting_date' => $meetingDate,
+            'start_time'   => $startTime,
+            'end_time'     => $endTime,
+        ];
+
+        // 1. Notifikasi undangan baru untuk peserta yang baru ditambahkan
+        $newInvitees = array_diff($result['added_ids'] ?? [], [$actorUserId]);
+        if (!empty($newInvitees)) {
+            try {
+                $this->notificationService->notifyMeetingInvite($bookingId, $newInvitees, $notifData);
+            } catch (\Throwable $e) {
+                log_message('error', t('alert_notification_send') . ' ' . $e->getMessage());
+            }
+        }
+
+        // 2. Notifikasi perubahan jadwal/ruangan untuk peserta lama (+ host jika diubah oleh Admin)
+        $oldStart = substr((string) $booking['start_time'], 0, 5) . ':00';
+        $oldEnd   = substr((string) $booking['end_time'], 0, 5) . ':00';
+        $scheduleOrRoomChanged = $roomChanged
+            || ((string) $booking['meeting_date'] !== $meetingDate)
+            || ($oldStart !== $startTime)
+            || ($oldEnd !== $endTime);
+
+        if ($scheduleOrRoomChanged) {
+            $recipients = $result['kept_ids'] ?? [];
+            if ($hostUserId > 0) {
+                $recipients[] = $hostUserId;
+            }
+            $recipients = array_values(array_unique(array_diff($recipients, [$actorUserId])));
+            if (!empty($recipients)) {
+                try {
+                    $this->notificationService->notifyMeetingUpdated($bookingId, $recipients, $notifData);
+                } catch (\Throwable $e) {
+                    log_message('error', t('alert_notification_send') . ' ' . $e->getMessage());
+                }
+            }
+        }
+
+        return [
+            'success'      => true,
+            'booking_id'   => $bookingId,
+            'booking_code' => $booking['booking_code'],
+            'message'      => t('booking_updated_success', 'Jadwal dan detail rapat berhasil diperbarui.'),
         ];
     }
 
@@ -425,26 +579,39 @@ class BookingService
     /**
      * Validasi aturan jam selesai, waktu lampau, min advance menit, dan max advance hari
      */
-    private function validateBookingTimeWindow(string $meetingDate, string $startTime, string $endTime): ?string
+    private function validateBookingTimeWindow(string $meetingDate, string $startTime, string $endTime, ?array $existingBooking = null): ?string
     {
         if ($endTime <= $startTime) {
             return t('booking_alert_time');
         }
 
         $meetingStartTs = strtotime($meetingDate . ' ' . $startTime);
-        if ($meetingStartTs === false) {
+        $meetingEndTs   = strtotime($meetingDate . ' ' . $endTime);
+        if ($meetingStartTs === false || $meetingEndTs === false) {
             return t('invalid_time');
         }
 
         $currentTs = time();
-        if ($meetingStartTs < ($currentTs - 60)) {
-            return t('booking_alert_pasttime');
+        $unchangedStartSlot = false;
+        if (!empty($existingBooking['meeting_date']) && !empty($existingBooking['start_time'])) {
+            $existingStartNorm = substr((string) $existingBooking['start_time'], 0, 5) . ':00';
+            $unchangedStartSlot = ((string) $existingBooking['meeting_date'] === $meetingDate && $existingStartNorm === $startTime);
         }
 
-        $minAdvanceMins = max(0, (int) app_setting('booking_min_advance_minutes', '15'));
-        $currentMinuteTs = strtotime(date('Y-m-d H:i:00', $currentTs));
-        if ($minAdvanceMins > 0 && $meetingStartTs < ($currentMinuteTs + ($minAdvanceMins * 60))) {
-            return str_replace('___', (string) $minAdvanceMins, t('booking_min_advance_error', 'Pemesanan minimal dilakukan ___ menit sebelum rapat dimulai.'));
+        if ($unchangedStartSlot) {
+            if ($meetingEndTs <= $currentTs) {
+                return t('booking_alert_pasttime');
+            }
+        } else {
+            if ($meetingStartTs < ($currentTs - 60)) {
+                return t('booking_alert_pasttime');
+            }
+
+            $minAdvanceMins  = max(0, (int) app_setting('booking_min_advance_minutes', '15'));
+            $currentMinuteTs = strtotime(date('Y-m-d H:i:00', $currentTs));
+            if ($minAdvanceMins > 0 && $meetingStartTs < ($currentMinuteTs + ($minAdvanceMins * 60))) {
+                return str_replace('___', (string) $minAdvanceMins, t('booking_min_advance_error', 'Pemesanan minimal dilakukan ___ menit sebelum rapat dimulai.'));
+            }
         }
 
         $maxAdvanceDays = max(1, (int) app_setting('booking_max_advance_days', '30'));
@@ -465,6 +632,11 @@ class BookingService
     public function create_booking($userId, $data, $participantIds = [])
     {
         return $this->createBooking((int)$userId, (array)$data, (array)$participantIds);
+    }
+
+    public function update_booking($bookingId, $actorUserId, $data, $participantIds = [], $isAdmin = false)
+    {
+        return $this->updateBooking((int)$bookingId, (int)$actorUserId, (array)$data, (array)$participantIds, (bool)$isAdmin);
     }
 
     public function cancel_booking($bookingId, $requestingUserId, $reason = '', $isAdmin = false)

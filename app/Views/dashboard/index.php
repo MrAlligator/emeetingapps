@@ -585,6 +585,8 @@
         <div class="modal-content">
             <form id="bookingForm" onsubmit="submitBooking(event)">
                 <?= csrf_field() ?>
+                <input type="hidden" id="bookEditId" name="booking_id" value="">
+                <input type="hidden" id="bookRemoveAttachment" name="remove_attachment" value="0">
 
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title fw-bold" id="bookingModalLabel"><?= t('booking_form_title') ?></h5>
@@ -668,6 +670,21 @@
                             </label>
                             <input type="file" class="form-control" id="bookAttachment" name="attachment_file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.png,.jpg,.jpeg">
                             <small class="text-muted" style="font-size: 0.7rem;"><?= t('attch_note') ?></small>
+                            <div id="existingAttachmentBox" class="mt-2 p-2 bg-light border rounded d-none">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div class="small text-truncate" style="min-width: 0;">
+                                        <i class="ti ti-file-check text-primary me-1"></i>
+                                        <span class="text-secondary"><?= t('booking_current_attachment', 'Lampiran saat ini:') ?></span>
+                                        <a href="#" target="_blank" id="existingAttachmentLink" class="fw-semibold text-decoration-none ms-1"></a>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 flex-shrink-0" id="btnToggleRemoveAttachment" onclick="toggleRemoveExistingAttachment()" style="font-size: 0.72rem;">
+                                        <?= t('booking_remove_attachment', 'Hapus lampiran') ?>
+                                    </button>
+                                </div>
+                                <div id="existingAttachmentSubhint" class="text-muted mt-1" style="font-size: 0.68rem;">
+                                    <?= t('booking_replace_attachment_hint', 'Pilih file baru di atas jika ingin mengganti lampiran ini.') ?>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-12">
@@ -784,6 +801,9 @@
                     <h5 class="modal-title fw-bold text-break" id="detailTitle">-</h5>
                 </div>
                 <div class="ms-auto d-flex align-items-center gap-2">
+                    <button type="button" id="detailEditBookingBtn" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 d-none align-items-center gap-1 shadow-2xs" style="font-size:0.775rem;" onclick="openEditBookingFromDetail()">
+                        <i class="ti ti-calendar-time"></i> <span><?= t('booking_btn_edit', 'Ubah Jadwal') ?></span>
+                    </button>
                     <?php if (can_access_action('print', 'my-bookings') || can_access_action('print', 'all-meetings')): ?>
                         <a href="#" id="detailPrintSlipBtn" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size:0.775rem;">
                             <i class="ti ti-printer"></i> <span><?= t('print_door_pass') ?></span>
@@ -1192,8 +1212,61 @@
         calendar.refetchEvents();
     }
 
+    let editingOriginalSlot = null;
+
+    function cleanupTempSelectOptions() {
+        document.querySelectorAll('#bookRoomId option[data-temp-option="1"], #bookStartTime option[data-temp-option="1"], #bookEndTime option[data-temp-option="1"]').forEach(opt => opt.remove());
+    }
+
+    function ensureSelectOption(selectEl, val, label) {
+        if (!selectEl || !val) return;
+        const exists = Array.from(selectEl.options).some(opt => String(opt.value) === String(val));
+        if (!exists) {
+            const opt = new Option(label || val, val);
+            opt.setAttribute('data-temp-option', '1');
+            selectEl.add(opt);
+        }
+    }
+
+    function resetBookingModalMode() {
+        cleanupTempSelectOptions();
+        editingOriginalSlot = null;
+        document.getElementById('bookEditId').value = '';
+        document.getElementById('bookRemoveAttachment').value = '0';
+        document.getElementById('bookingModalLabel').textContent = <?= jt('booking_form_title') ?>;
+        const btnSubmit = document.getElementById('btnSubmitBooking');
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = <?= jt('btn_confirm') ?>;
+        const attachBox = document.getElementById('existingAttachmentBox');
+        if (attachBox) attachBox.classList.add('d-none');
+    }
+
+    function toggleRemoveExistingAttachment() {
+        const hiddenInput = document.getElementById('bookRemoveAttachment');
+        const toggleBtn = document.getElementById('btnToggleRemoveAttachment');
+        const subhint = document.getElementById('existingAttachmentSubhint');
+        const linkEl = document.getElementById('existingAttachmentLink');
+        const isRemoving = hiddenInput.value !== '1';
+
+        hiddenInput.value = isRemoving ? '1' : '0';
+        if (isRemoving) {
+            toggleBtn.className = 'btn btn-sm btn-outline-secondary py-0 px-2 flex-shrink-0';
+            toggleBtn.textContent = <?= jt('booking_undo_remove_attachment', 'Batal hapus') ?>;
+            subhint.className = 'text-danger mt-1 fw-medium';
+            subhint.textContent = <?= jt('booking_attachment_marked_removed', 'Lampiran lama akan dihapus saat perubahan disimpan.') ?>;
+            if (linkEl) linkEl.classList.add('text-decoration-line-through', 'text-muted');
+        } else {
+            toggleBtn.className = 'btn btn-sm btn-outline-danger py-0 px-2 flex-shrink-0';
+            toggleBtn.textContent = <?= jt('booking_remove_attachment', 'Hapus lampiran') ?>;
+            subhint.className = 'text-muted mt-1';
+            subhint.textContent = <?= jt('booking_replace_attachment_hint', 'Pilih file baru di atas jika ingin mengganti lampiran ini.') ?>;
+            if (linkEl) linkEl.classList.remove('text-decoration-line-through', 'text-muted');
+        }
+    }
+
     function openBookingModal(date = null, start = null, end = null) {
         document.getElementById('bookingForm').reset();
+        resetBookingModalMode();
         document.getElementById('conflictAlert').className = 'alert d-none';
         document.getElementById('roomMetaBadge').innerHTML = '';
 
@@ -1209,6 +1282,124 @@
         document.getElementById('bookEndTime').value = end || defaultSlot.end;
 
         if (selectedRoomId) document.getElementById('bookRoomId').value = selectedRoomId;
+
+        onRoomChanged();
+        checkConflictLive();
+
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('bookingModal'));
+        modal.show();
+    }
+
+    function openEditBookingFromDetail() {
+        if (!currentDetailBooking || !currentDetailBooking.can_edit) return;
+        const bookingToEdit = currentDetailBooking;
+        const detailEl = document.getElementById('meetingDetailModal');
+        const detailInstance = bootstrap.Modal.getInstance(detailEl);
+        if (detailInstance && detailEl.classList.contains('show')) {
+            detailEl.addEventListener('hidden.bs.modal', function onDetailHidden() {
+                detailEl.removeEventListener('hidden.bs.modal', onDetailHidden);
+                openEditBookingModal(bookingToEdit);
+            });
+            detailInstance.hide();
+        } else {
+            openEditBookingModal(bookingToEdit);
+        }
+    }
+
+    function openEditBookingById(id) {
+        fetch('<?= site_url("dashboard/detail/") ?>' + encodeURIComponent(id))
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success' && res.data) {
+                    if (!res.data.can_edit) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: <?= jt('booking_failed') ?>,
+                            text: <?= jt('booking_edit_locked_state', 'Rapat yang sudah selesai atau dibatalkan tidak dapat diubah jadwalnya.') ?>,
+                            confirmButtonColor: '#1e3a8a'
+                        });
+                        return;
+                    }
+                    openEditBookingModal(res.data);
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: <?= jt('not_found') ?>,
+                        text: res.message || <?= jt('meeting_not_found') ?>,
+                        confirmButtonColor: '#1e3a8a'
+                    });
+                }
+            })
+            .catch(err => console.error('Error loading booking for edit:', err));
+    }
+
+    function openEditBookingModal(b) {
+        document.getElementById('bookingForm').reset();
+        resetBookingModalMode();
+        document.getElementById('conflictAlert').className = 'alert d-none';
+        document.getElementById('roomMetaBadge').innerHTML = '';
+        resetParticipantModalUI();
+
+        const startShort = (b.start_time || '').substring(0, 5);
+        const endShort = (b.end_time || '').substring(0, 5);
+
+        document.getElementById('bookEditId').value = b.id;
+        editingOriginalSlot = {
+            date: b.meeting_date,
+            start: startShort
+        };
+
+        document.getElementById('bookingModalLabel').textContent = <?= jt('booking_edit_modal_title', 'Ubah / Reschedule Jadwal Rapat') ?>;
+        document.getElementById('btnSubmitBooking').textContent = <?= jt('btn_save_changes', 'Simpan Perubahan') ?>;
+
+        const roomSelect = document.getElementById('bookRoomId');
+        ensureSelectOption(roomSelect, b.room_id, b.room_name || ('Room #' + b.room_id));
+        if (!roomSelect.querySelector(`option[value="${b.room_id}"][data-capacity]`)) {
+            const tempRoomOpt = roomSelect.querySelector(`option[value="${b.room_id}"]`);
+            if (tempRoomOpt) {
+                tempRoomOpt.setAttribute('data-capacity', b.capacity || '-');
+                tempRoomOpt.setAttribute('data-floor', b.room_floor || '-');
+                tempRoomOpt.setAttribute('data-facilities', '[]');
+            }
+        }
+        roomSelect.value = String(b.room_id);
+
+        document.getElementById('bookDate').value = b.meeting_date;
+
+        const startSelect = document.getElementById('bookStartTime');
+        const endSelect = document.getElementById('bookEndTime');
+        ensureSelectOption(startSelect, startShort, startShort);
+        ensureSelectOption(endSelect, endShort, endShort);
+        startSelect.value = startShort;
+        endSelect.value = endShort;
+
+        document.getElementById('bookTitle').value = b.title || '';
+        document.getElementById('bookAgenda').value = b.agenda || '';
+        document.getElementById('bookThingsToBring').value = b.things_to_bring || '';
+
+        const attachBox = document.getElementById('existingAttachmentBox');
+        const attachLink = document.getElementById('existingAttachmentLink');
+        const toggleBtn = document.getElementById('btnToggleRemoveAttachment');
+        const subhint = document.getElementById('existingAttachmentSubhint');
+        if (b.attachment_file && attachBox && attachLink) {
+            attachLink.href = '<?= base_url("uploads/meeting_attachments/") ?>' + encodeURIComponent(b.attachment_file);
+            attachLink.textContent = b.attachment_name || b.attachment_file;
+            attachLink.classList.remove('text-decoration-line-through', 'text-muted');
+            toggleBtn.className = 'btn btn-sm btn-outline-danger py-0 px-2 flex-shrink-0';
+            toggleBtn.textContent = <?= jt('booking_remove_attachment', 'Hapus lampiran') ?>;
+            subhint.className = 'text-muted mt-1';
+            subhint.textContent = <?= jt('booking_replace_attachment_hint', 'Pilih file baru di atas jika ingin mengganti lampiran ini.') ?>;
+            attachBox.classList.remove('d-none');
+        }
+
+        const participants = Array.isArray(b.participants) ? b.participants : [];
+        participants.forEach(p => {
+            const cb = document.querySelector(`.participant-checkbox[value="${p.user_id}"]`);
+            if (cb) {
+                cb.checked = true;
+                onParticipantToggled(cb);
+            }
+        });
 
         onRoomChanged();
         checkConflictLive();
@@ -1385,20 +1576,30 @@
         badge.innerHTML = `<strong><?= t('capacity') ?>:</strong> ${escapeHtml(capacity)} orang &bull; <strong><?= ucfirst(t('col_floor')) ?>:</strong> ${escapeHtml(floor)}<br><strong><?= t('facility') ?>:</strong> ${escapeHtml(facText)}`;
     }
 
+    function isInvalidBookingStartForCurrentMode(date, start, end) {
+        const now = new Date();
+        const selectedStart = new Date(`${date}T${start}:00`);
+        const selectedEnd = new Date(`${date}T${end}:00`);
+        const editId = document.getElementById('bookEditId').value;
+
+        if (editId && editingOriginalSlot && editingOriginalSlot.date === date && editingOriginalSlot.start === start) {
+            return selectedEnd <= now;
+        }
+        return selectedStart < now;
+    }
+
     function checkConflictLive() {
         const roomId = document.getElementById('bookRoomId').value;
         const date = document.getElementById('bookDate').value;
         const start = document.getElementById('bookStartTime').value;
         const end = document.getElementById('bookEndTime').value;
+        const editId = document.getElementById('bookEditId').value;
         const alertBox = document.getElementById('conflictAlert');
         const btnSubmit = document.getElementById('btnSubmitBooking');
 
         if (!roomId || !date || !start || !end) return;
 
-        // Immediate client-side validation: cannot book backward from now
-        const now = new Date();
-        const selectedStart = new Date(`${date}T${start}:00`);
-        if (selectedStart < now) {
+        if (isInvalidBookingStartForCurrentMode(date, start, end)) {
             alertBox.className = 'alert alert-danger py-2 small mb-3';
             alertBox.innerHTML = '<strong><?= t('invalid_time') ?>!</strong> <?= t('alert_book_past_time') ?>';
             btnSubmit.disabled = true;
@@ -1414,6 +1615,9 @@
         formData.append('meeting_date', date);
         formData.append('start_time', start);
         formData.append('end_time', end);
+        if (editId) {
+            formData.append('exclude_id', editId);
+        }
 
         fetch('<?= site_url("dashboard/check_slot") ?>', {
                 method: 'POST',
@@ -1439,14 +1643,15 @@
         const form = document.getElementById('bookingForm');
         const date = document.getElementById('bookDate').value;
         const start = document.getElementById('bookStartTime').value;
+        const end = document.getElementById('bookEndTime').value;
+        const editId = document.getElementById('bookEditId').value;
+        const isEditMode = Boolean(editId);
 
-        const now = new Date();
-        const selectedStart = new Date(`${date}T${start}:00`);
-        if (selectedStart < now) {
+        if (isInvalidBookingStartForCurrentMode(date, start, end)) {
             Swal.fire({
                 icon: 'warning',
-                title: '<?= t('invalid_time') ?>',
-                text: '<?= t('alert_book_past_time') ?>',
+                title: <?= jt('invalid_time') ?>,
+                text: <?= jt('alert_book_past_time') ?>,
                 confirmButtonColor: '#1e3a8a'
             });
             return;
@@ -1454,11 +1659,13 @@
 
         const formData = new FormData(form);
         const btnSubmit = document.getElementById('btnSubmitBooking');
+        const defaultSubmitText = isEditMode ? <?= jt('btn_save_changes', 'Simpan Perubahan') ?> : <?= jt('btn_confirm') ?>;
+        const targetUrl = isEditMode ? '<?= site_url("dashboard/update-booking") ?>' : '<?= site_url("dashboard/book") ?>';
 
         btnSubmit.disabled = true;
-        btnSubmit.textContent = '<?= t('saving') ?>';
+        btnSubmit.textContent = <?= jt('saving') ?>;
 
-        fetch('<?= site_url("dashboard/book") ?>', {
+        fetch(targetUrl, {
                 method: 'POST',
                 body: formData
             })
@@ -1468,18 +1675,17 @@
             })))
             .then(res => {
                 btnSubmit.disabled = false;
-                btnSubmit.textContent = '<?= t('btn_confirm') ?>';
+                btnSubmit.textContent = defaultSubmitText;
 
-                if (res.status === 201 && res.body.success) {
+                if ((res.status === 200 || res.status === 201) && res.body.success) {
                     bootstrap.Modal.getInstance(document.getElementById('bookingModal')).hide();
                     calendar.refetchEvents();
                     Swal.fire({
                         icon: 'success',
-                        title: '<?= t('booking_success') ?>!',
+                        title: <?= jt('booking_success') ?> + '!',
                         text: res.body.message,
                         confirmButtonColor: '#1e3a8a'
                     }).then(() => {
-                        // Refresh current page to update real-time room availability strip
                         window.location.reload();
                     });
                 } else {
@@ -1488,7 +1694,7 @@
                     alertBox.innerHTML = '<strong><?= t('failed') ?>:</strong> ' + escapeHtml(res.body.message);
                     Swal.fire({
                         icon: 'error',
-                        title: '<?= t('booking_failed') ?>',
+                        title: <?= jt('booking_failed') ?>,
                         text: res.body.message,
                         confirmButtonColor: '#1e3a8a'
                     });
@@ -1496,12 +1702,12 @@
             })
             .catch(err => {
                 btnSubmit.disabled = false;
-                btnSubmit.textContent = '<?= t('btn_confirm') ?>';
+                btnSubmit.textContent = defaultSubmitText;
                 console.error('Error submitting booking:', err);
                 Swal.fire({
                     icon: 'error',
-                    title: '<?= t('system_fail') ?>',
-                    text: "<?= t('failed_connection') ?>",
+                    title: <?= jt('system_fail') ?>,
+                    text: <?= jt('failed_connection') ?>,
                     confirmButtonColor: '#1e3a8a'
                 });
             });
@@ -1720,10 +1926,20 @@
                     // Render Notulensi in Tab 2
                     renderModalNotulensi(b, canSubmitNotulensi, isOngoing);
 
-                    // Update link tombol cetak slip pintu
+                    // Update link tombol cetak slip pintu & tombol edit jadwal
                     const printSlipBtn = document.getElementById('detailPrintSlipBtn');
                     if (printSlipBtn) {
                         printSlipBtn.href = '<?= site_url("my-bookings/print/") ?>' + b.id + '?auto=1';
+                    }
+                    const editBookingBtn = document.getElementById('detailEditBookingBtn');
+                    if (editBookingBtn) {
+                        if (b.can_edit) {
+                            editBookingBtn.classList.remove('d-none');
+                            editBookingBtn.classList.add('d-inline-flex');
+                        } else {
+                            editBookingBtn.classList.add('d-none');
+                            editBookingBtn.classList.remove('d-inline-flex');
+                        }
                     }
 
                     // Footer button for Notulensi
@@ -2515,12 +2731,15 @@
             }
         });
 
-        // Deep-link auto-dispatching: ?booking_id=X
+        // Deep-link auto-dispatching: ?booking_id=X or ?edit_booking=X
         const urlParams = new URLSearchParams(window.location.search);
+        const deepEditBookingId = urlParams.get('edit_booking');
         const deepBookingId = urlParams.get('booking_id');
-        if (deepBookingId) {
+        if (deepEditBookingId || deepBookingId) {
             setTimeout(function() {
-                if (typeof showMeetingDetailById === 'function') {
+                if (deepEditBookingId && typeof openEditBookingById === 'function') {
+                    openEditBookingById(deepEditBookingId);
+                } else if (deepBookingId && typeof showMeetingDetailById === 'function') {
                     showMeetingDetailById(deepBookingId);
                 }
                 // Clean URL query without page reload

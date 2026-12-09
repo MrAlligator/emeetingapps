@@ -411,6 +411,7 @@
             'yesterday'   => t('yesterday', 'Kemarin'),
             'days_ago'    => t('days_ago', 'hari lalu'),
             'invitation'  => t('invitation', 'Undangan'),
+            'updated'     => t('notif_badge_updated', 'Jadwal Diubah'),
             'tasks'       => t('meeting_btn_tasks', 'Tugas'),
             'notes'       => t('meeting_btn_notes', 'Notulensi'),
             'cancelled'   => t('cancelled', 'Dibatalkan'),

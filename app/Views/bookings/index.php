@@ -553,6 +553,11 @@
                                 </a>`);
                             }
                         }
+                        if (row.can_edit) {
+                            btns.push(`<a href="<?= site_url('dashboard?edit_booking=') ?>${parseInt(row.id, 10)}" class="btn btn-outline-primary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="${escapeHtml(<?= jt('booking_btn_edit', 'Ubah Jadwal') ?>)}">
+                                <i class="ti ti-calendar-time"></i> ${escapeHtml(<?= jt('meeting_btn_edit', 'Ubah') ?>)}
+                            </a>`);
+                        }
                         if (row.can_finish) {
                             btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="<?= addslashes(t("meeting_btn_finish")) ?>">
                                 <i class="ti ti-player-stop"></i> <?= addslashes(t("meeting_btn_finish")) ?>
@@ -688,6 +693,11 @@
                         <i class="ti ti-printer"></i> <span>Slip</span>
                     </a>`);
                 }
+            }
+            if (row.can_edit) {
+                btns.push(`<a href="<?= site_url('dashboard?edit_booking=') ?>${parseInt(row.id, 10)}" class="btn btn-outline-primary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.775rem;" title="${escapeHtml(<?= jt('booking_btn_edit', 'Ubah Jadwal') ?>)}">
+                    <i class="ti ti-calendar-time"></i> ${escapeHtml(<?= jt('meeting_btn_edit', 'Ubah') ?>)}
+                </a>`);
             }
             if (row.can_finish) {
                 btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">

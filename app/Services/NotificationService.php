@@ -70,6 +70,61 @@ class NotificationService
     }
 
     /**
+     * Kirim notifikasi perubahan jadwal / ruangan rapat ke partisipan
+     */
+    public function notifyMeetingUpdated(int $bookingId, array $participantUserIds, array $bookingData): int
+    {
+        if (empty($participantUserIds)) {
+            return 0;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $title = t('notif_update_title_prefix', 'Perubahan Jadwal Rapat:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat'));
+        $message = sprintf(
+            t('notif_update_body_tpl', 'Jadwal rapat "%s" diperbarui menjadi %s jam %s - %s di %s.'),
+            $bookingData['title'] ?? 'Meeting',
+            $bookingData['meeting_date'] ?? date('Y-m-d'),
+            substr($bookingData['start_time'] ?? '00:00', 0, 5),
+            substr($bookingData['end_time'] ?? '00:00', 0, 5),
+            $bookingData['room_name'] ?? t('rooms_title', 'Ruang Rapat')
+        );
+
+        $metadata = json_encode([
+            'meeting_title' => $bookingData['title'] ?? 'Rapat',
+            'room_name'     => $bookingData['room_name'] ?? 'Ruang Rapat',
+            'meeting_date'  => $bookingData['meeting_date'] ?? date('Y-m-d'),
+            'start_time'    => substr($bookingData['start_time'] ?? '00:00', 0, 5),
+            'end_time'      => substr($bookingData['end_time'] ?? '00:00', 0, 5),
+        ], JSON_UNESCAPED_UNICODE);
+
+        $actionUrl = '/dashboard?booking_id=' . $bookingId;
+
+        $rows = [];
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'meeting_updated',
+                'title'        => $title,
+                'message'      => $message,
+                'reference_id' => $bookingId,
+                'action_url'   => $actionUrl,
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
      * Kirim notifikasi pembatalan rapat ke partisipan
      */
     public function notifyMeetingCancelled(int $bookingId, array $participantUserIds, string $title, ?string $reason = null): int

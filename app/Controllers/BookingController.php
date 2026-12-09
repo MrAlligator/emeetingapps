@@ -150,30 +150,35 @@ class BookingController extends BaseController
             if ($m['status'] === 'cancelled') {
                 $m['timing_state']          = 'cancelled';
                 $counts['cancelled']++;
+                $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;
             } elseif ($m['status'] === 'completed') {
                 $m['timing_state']          = 'completed';
                 $counts['completed']++;
+                $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;
             } elseif ($meetingEnd < $now) {
                 $m['timing_state']          = 'pending_minutes';
                 $counts['pending_minutes']++;
+                $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = $canEdit;
             } elseif ($meetingStart <= $now && $meetingEnd >= $now) {
                 $m['timing_state']          = 'ongoing';
                 $counts['upcoming']++;
+                $m['can_edit']              = $canEdit;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = $canEdit;
                 $m['can_submit_notulensi']  = $canEdit;
             } else {
                 $m['timing_state']          = 'upcoming';
                 $counts['upcoming']++;
+                $m['can_edit']              = $canEdit;
                 $m['can_cancel']            = $canCancel;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;

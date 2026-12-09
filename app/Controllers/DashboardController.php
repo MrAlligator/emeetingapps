@@ -274,43 +274,9 @@ class DashboardController extends BaseController
         $thingsToBring  = $this->request->getPost('things_to_bring');
 
         // Upload attachment if provided (Opsional) - CodeIgniter 4 UploadedFile
-        $attachmentFile = null;
-        $attachmentName = null;
-        $file = $this->request->getFile('attachment_file');
-
-        if ($file && $file->isValid() && !$file->hasMoved()) {
-            $allowedAttachExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'];
-            $validationRule = [
-                'attachment_file' => [
-                    'label' => t('attachment'),
-                    'rules' => 'max_size[attachment_file,20480]|ext_in[attachment_file,' . implode(',', $allowedAttachExts) . ']',
-                ],
-            ];
-
-            if (!$this->validate($validationRule)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => t('upload_failed') . ' ' . implode(', ', $this->validator->getErrors()),
-                ]);
-            }
-
-            $attachExt = strtolower($file->getClientExtension());
-            if (!is_safe_upload_file($file->getTempName(), $attachExt, (string) $file->getMimeType(), $allowedAttachExts)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => t('upload_failed') . ' ' . t('unsupported_format'),
-                ]);
-            }
-
-            $uploadPath = FCPATH . 'uploads/meeting_attachments/';
-            if (!is_dir($uploadPath)) {
-                mkdir($uploadPath, 0755, true);
-            }
-
-            $cleanClientName = preg_replace('/[\x00-\x1F\x7F]/u', '', basename((string) $file->getClientName()));
-            $attachmentName  = mb_substr($cleanClientName ?: ('attachment.' . $attachExt), 0, 255);
-            $attachmentFile  = bin2hex(random_bytes(16)) . '.' . $attachExt;
-            $file->move($uploadPath, $attachmentFile);
+        $uploadResult = $this->handleBookingAttachmentUpload();
+        if ($uploadResult['error_response'] !== null) {
+            return $uploadResult['error_response'];
         }
 
         $payload = [
@@ -321,8 +287,8 @@ class DashboardController extends BaseController
             'start_time'      => $startTime,
             'end_time'        => $endTime,
             'things_to_bring' => !empty($thingsToBring) ? trim($thingsToBring) : null,
-            'attachment_file' => $attachmentFile,
-            'attachment_name' => $attachmentName,
+            'attachment_file' => $uploadResult['attachment_file'],
+            'attachment_name' => $uploadResult['attachment_name'],
         ];
 
         $result = $this->bookingService->createBooking(
@@ -335,7 +301,200 @@ class DashboardController extends BaseController
             return $this->response->setStatusCode(201)->setJSON($result);
         }
 
+        if (!empty($uploadResult['attachment_file'])) {
+            $this->deleteBookingAttachmentFile($uploadResult['attachment_file']);
+        }
+
         return $this->response->setStatusCode(409)->setJSON($result);
+    }
+
+    /**
+     * AJAX endpoint to update / reschedule an existing booking
+     */
+    public function updateBooking(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $canUpdateOwn = can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard');
+        $canUpdateAll = can_access_action('update', 'all-meetings');
+
+        if (!$canUpdateOwn && !$canUpdateAll) {
+            return $this->show403(t('error_403_note'));
+        }
+
+        $userId = (int) (session('user_id') ?? 0);
+        if (empty($userId)) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => t('alert_session'),
+            ]);
+        }
+
+        $bookingId = (int) $this->request->getPost('booking_id');
+        if ($bookingId <= 0) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => t('booking_not_found'),
+            ]);
+        }
+
+        $throttler     = service('throttler');
+        $ip            = $this->request->getIPAddress();
+        $ipThrottleKey = md5('book_ip_' . $ip);
+        if ($throttler->check($ipThrottleKey, 20, MINUTE) === false) {
+            $seconds = $throttler->getTokentime();
+            return $this->response->setStatusCode(429)->setJSON([
+                'success' => false,
+                'message' => str_replace('___', (string) $seconds, t('throttle_booking_ip', 'Terlalu banyak aktivitas pemesanan dari jaringan ini. Silakan tunggu ___ detik.')),
+            ]);
+        }
+
+        $throttleKey = md5('book_user_' . $userId);
+        if ($throttler->check($throttleKey, 10, MINUTE) === false) {
+            $seconds = $throttler->getTokentime();
+            return $this->response->setStatusCode(429)->setJSON([
+                'success' => false,
+                'message' => str_replace('___', (string) $seconds, t('throttle_booking_user', 'Terlalu banyak permintaan pemesanan. Silakan tunggu ___ detik.')),
+            ]);
+        }
+
+        $existing = $this->bookingModel->find($bookingId);
+        if (!$existing) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => t('booking_not_found'),
+            ]);
+        }
+
+        if (!$canUpdateAll && (int) ($existing['user_id'] ?? 0) !== $userId) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => t('booking_edit_denied', 'Akses ditolak: Hanya penyelenggara rapat atau Admin yang dapat mengubah jadwal rapat ini.'),
+            ]);
+        }
+
+        $uploadResult = $this->handleBookingAttachmentUpload();
+        if ($uploadResult['error_response'] !== null) {
+            return $uploadResult['error_response'];
+        }
+
+        $thingsToBring    = $this->request->getPost('things_to_bring');
+        $removeAttachment = $this->request->getPost('remove_attachment') === '1';
+
+        $payload = [
+            'room_id'         => (int) $this->request->getPost('room_id'),
+            'title'           => (string) $this->request->getPost('title'),
+            'agenda'          => (string) $this->request->getPost('agenda'),
+            'meeting_date'    => (string) $this->request->getPost('meeting_date'),
+            'start_time'      => (string) $this->request->getPost('start_time'),
+            'end_time'        => (string) $this->request->getPost('end_time'),
+            'things_to_bring' => !empty($thingsToBring) ? trim((string) $thingsToBring) : null,
+        ];
+
+        $oldFileToCleanup = null;
+        if (!empty($uploadResult['attachment_file'])) {
+            $payload['attachment_file'] = $uploadResult['attachment_file'];
+            $payload['attachment_name'] = $uploadResult['attachment_name'];
+            $oldFileToCleanup = $existing['attachment_file'] ?? null;
+        } elseif ($removeAttachment) {
+            $payload['attachment_file'] = null;
+            $payload['attachment_name'] = null;
+            $oldFileToCleanup = $existing['attachment_file'] ?? null;
+        }
+
+        $participants = (array) ($this->request->getPost('participants') ?? []);
+        $result       = $this->bookingService->updateBooking(
+            $bookingId,
+            $userId,
+            $payload,
+            $participants,
+            $canUpdateAll
+        );
+
+        if ($result['success']) {
+            if (!empty($oldFileToCleanup)) {
+                $this->deleteBookingAttachmentFile((string) $oldFileToCleanup);
+            }
+            return $this->response->setStatusCode(200)->setJSON($result);
+        }
+
+        if (!empty($uploadResult['attachment_file'])) {
+            $this->deleteBookingAttachmentFile($uploadResult['attachment_file']);
+        }
+
+        return $this->response->setStatusCode(409)->setJSON($result);
+    }
+
+    /**
+     * Validasi & simpan lampiran dokumen rapat (dipakai oleh book & updateBooking)
+     */
+    private function handleBookingAttachmentUpload(): array
+    {
+        $file = $this->request->getFile('attachment_file');
+        if (!$file || !$file->isValid() || $file->hasMoved()) {
+            return [
+                'attachment_file' => null,
+                'attachment_name' => null,
+                'error_response'  => null,
+            ];
+        }
+
+        $allowedAttachExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'];
+        $validationRule    = [
+            'attachment_file' => [
+                'label' => t('attachment'),
+                'rules' => 'max_size[attachment_file,20480]|ext_in[attachment_file,' . implode(',', $allowedAttachExts) . ']',
+            ],
+        ];
+
+        if (!$this->validate($validationRule)) {
+            return [
+                'attachment_file' => null,
+                'attachment_name' => null,
+                'error_response'  => $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => t('upload_failed') . ' ' . implode(', ', $this->validator->getErrors()),
+                ]),
+            ];
+        }
+
+        $attachExt = strtolower($file->getClientExtension());
+        if (!is_safe_upload_file($file->getTempName(), $attachExt, (string) $file->getMimeType(), $allowedAttachExts)) {
+            return [
+                'attachment_file' => null,
+                'attachment_name' => null,
+                'error_response'  => $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => t('upload_failed') . ' ' . t('unsupported_format'),
+                ]),
+            ];
+        }
+
+        $uploadPath = FCPATH . 'uploads/meeting_attachments/';
+        if (!is_dir($uploadPath)) {
+            mkdir($uploadPath, 0755, true);
+        }
+
+        $cleanClientName = preg_replace('/[\x00-\x1F\x7F]/u', '', basename((string) $file->getClientName()));
+        $attachmentName  = mb_substr($cleanClientName ?: ('attachment.' . $attachExt), 0, 255);
+        $attachmentFile  = bin2hex(random_bytes(16)) . '.' . $attachExt;
+        $file->move($uploadPath, $attachmentFile);
+
+        return [
+            'attachment_file' => $attachmentFile,
+            'attachment_name' => $attachmentName,
+            'error_response'  => null,
+        ];
+    }
+
+    private function deleteBookingAttachmentFile(string $filename): void
+    {
+        $safeName = basename($filename);
+        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            return;
+        }
+        $fullPath = FCPATH . 'uploads/meeting_attachments/' . $safeName;
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
     }
 
     /**
@@ -350,6 +509,15 @@ class DashboardController extends BaseController
                 'message' => t('meeting_not_found'),
             ]);
         }
+
+        $currentUserId = (int) (session('user_id') ?? 0);
+        $isHost        = ($currentUserId > 0 && (int) ($booking['user_id'] ?? 0) === $currentUserId);
+        $canUpdateOwn  = can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard');
+        $canUpdateAll  = can_access_action('update', 'all-meetings');
+        $isEditableNow = ($booking['status'] === 'confirmed')
+            && (($booking['meeting_date'] . ' ' . $booking['end_time']) > date('Y-m-d H:i:s'));
+
+        $booking['can_edit'] = $isEditableNow && (($isHost && $canUpdateOwn) || $canUpdateAll);
 
         return $this->response->setJSON([
             'status' => 'success',

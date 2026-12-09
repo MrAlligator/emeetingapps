@@ -273,6 +273,89 @@ class BookingModel extends Model
     }
 
     /**
+     * Perbarui jadwal/detail rapat beserta daftar peserta secara atomik dengan kunci konkurensi
+     */
+    public function updateBooking(int $bookingId, array $payload, array $participantIds = [], ?array $oldSlot = null): array
+    {
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        $lockResources = [
+            'lock_room_' . (int) $payload['room_id'] . '_' . str_replace('-', '', (string) ($payload['meeting_date'] ?? '')),
+        ];
+        if (!empty($oldSlot['room_id']) && !empty($oldSlot['meeting_date'])) {
+            $lockResources[] = 'lock_room_' . (int) $oldSlot['room_id'] . '_' . str_replace('-', '', (string) $oldSlot['meeting_date']);
+        }
+        $lockResources = array_values(array_unique($lockResources));
+        sort($lockResources);
+
+        foreach ($lockResources as $res) {
+            $db->query("EXEC sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", [$res]);
+        }
+
+        $conflicts = $this->findConflicts(
+            (int) $payload['room_id'],
+            $payload['meeting_date'],
+            $payload['start_time'],
+            $payload['end_time'],
+            $bookingId
+        );
+
+        if (!empty($conflicts)) {
+            $db->transRollback();
+            return ['success' => false, 'conflicts' => $conflicts];
+        }
+
+        $this->update($bookingId, $payload);
+
+        $newIds = array_values(array_unique(array_filter(array_map('intval', $participantIds))));
+        $existingRows = $db->table('booking_participants')
+            ->select('user_id')
+            ->where('booking_id', $bookingId)
+            ->get()
+            ->getResultArray();
+        $oldIds = array_values(array_unique(array_filter(array_map('intval', array_column($existingRows, 'user_id')))));
+
+        $removedIds = array_values(array_diff($oldIds, $newIds));
+        $addedIds   = array_values(array_diff($newIds, $oldIds));
+        $keptIds    = array_values(array_intersect($oldIds, $newIds));
+
+        if (!empty($removedIds)) {
+            $db->table('booking_participants')
+                ->where('booking_id', $bookingId)
+                ->whereIn('user_id', $removedIds)
+                ->delete();
+        }
+
+        if (!empty($addedIds)) {
+            $now = date('Y-m-d H:i:s');
+            $participantsData = [];
+            foreach ($addedIds as $pId) {
+                $participantsData[] = [
+                    'booking_id' => $bookingId,
+                    'user_id'    => $pId,
+                    'created_at' => $now,
+                ];
+            }
+            $db->table('booking_participants')->insertBatch($participantsData);
+        }
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return ['success' => false, 'message' => t('failed_save', 'Gagal menyimpan data rapat.')];
+        }
+
+        return [
+            'success'    => true,
+            'booking_id' => $bookingId,
+            'added_ids'  => $addedIds,
+            'kept_ids'   => $keptIds,
+            'removed_ids'=> $removedIds,
+        ];
+    }
+
+    /**
      * Batalkan rapat
      */
     public function cancelBooking(int $id, string $reason = ''): bool
