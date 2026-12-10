@@ -135,7 +135,7 @@
                     </div>
 
                     <!-- Batas Maksimum Hari -->
-                    <div class="mb-2">
+                    <div class="mb-4">
                         <label for="maxAdvanceDays" class="form-label small fw-semibold text-dark">
                             <?= t('days_booking') ?> <span class="text-danger">*</span>
                         </label>
@@ -150,6 +150,25 @@
                         </div>
                         <small class="text-muted d-block mt-1" style="font-size: 0.725rem;">
                             <?= t('days_booking_note') ?>
+                        </small>
+                    </div>
+
+                    <!-- Batas Maksimum Hari Rapat Rutin -->
+                    <div class="mb-2">
+                        <label for="maxRecurringDays" class="form-label small fw-semibold text-dark">
+                            <?= t('days_recurring_booking', 'Batas Maksimum Rapat Rutin') ?> <span class="text-danger">*</span>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0 text-muted">
+                                <i class="ti ti-repeat"></i>
+                            </span>
+                            <input type="number" class="form-control border-start-0 font-monospace" id="maxRecurringDays" name="booking_max_recurring_days"
+                                value="<?= (int) ($settings_map['booking_max_recurring_days'] ?? 90) ?>"
+                                min="1" max="365" required>
+                            <span class="input-group-text bg-light text-muted small"><?= t('days_ahead') ?></span>
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.725rem;">
+                            <?= t('days_recurring_booking_note', 'Jarak hari terjauh ke depan untuk rangkaian jadwal rapat rutin/berulang (maks. 24 sesi).') ?>
                         </small>
                     </div>
                 </div>

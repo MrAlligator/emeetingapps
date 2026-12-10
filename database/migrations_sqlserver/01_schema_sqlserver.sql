@@ -267,10 +267,18 @@ BEGIN
         things_to_bring NVARCHAR(MAX) NULL,
         attachment_file NVARCHAR(255) NULL,
         attachment_name NVARCHAR(255) NULL,
+        recurrence_group_id NVARCHAR(36) NULL,
+        recurrence_rule NVARCHAR(30) NULL,
         CONSTRAINT PK_bookings PRIMARY KEY CLUSTERED (id ASC),
         CONSTRAINT UQ_bookings_code UNIQUE (booking_code)
     );
 END
+IF COL_LENGTH(N'dbo.bookings', N'recurrence_group_id') IS NULL
+    ALTER TABLE dbo.bookings ADD recurrence_group_id NVARCHAR(36) NULL;
+IF COL_LENGTH(N'dbo.bookings', N'recurrence_rule') IS NULL
+    ALTER TABLE dbo.bookings ADD recurrence_rule NVARCHAR(30) NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bookings_recurrence_group' AND object_id = OBJECT_ID(N'dbo.bookings'))
+    CREATE NONCLUSTERED INDEX IX_bookings_recurrence_group ON dbo.bookings (recurrence_group_id) WHERE recurrence_group_id IS NOT NULL;
 GO
 
 -- 15. Table: booking_participants (Peserta Rapat)

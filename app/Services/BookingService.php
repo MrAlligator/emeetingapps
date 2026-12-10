@@ -9,6 +9,9 @@ use App\Services\NotificationService;
 
 class BookingService
 {
+    public const MAX_RECURRING_OCCURRENCES = 24;
+    private const VALID_RECURRENCE_TYPES   = ['daily', 'weekdays', 'weekly', 'monthly'];
+
     protected BookingModel $bookingModel;
     protected RoomModel $roomModel;
     protected UserModel $userModel;
@@ -23,14 +26,72 @@ class BookingService
     }
 
     /**
-     * Memeriksa ketersediaan slot ruangan dan deteksi bentrok jadwal
+     * Memeriksa ketersediaan slot ruangan dan deteksi bentrok jadwal (mendukung rapat tunggal maupun rutin)
      */
-    public function checkAvailability(int $roomId, string $meetingDate, string $startTime, string $endTime, ?int $excludeId = null): array
-    {
+    public function checkAvailability(
+        int $roomId,
+        string $meetingDate,
+        string $startTime,
+        string $endTime,
+        ?int $excludeId = null,
+        string $recurrenceType = 'none',
+        ?string $recurrenceUntil = null
+    ): array {
         // Standarisasi format jam ke H:i:s
-        $startTime = substr($startTime, 0, 5) . ':00';
-        $endTime   = substr($endTime, 0, 5) . ':00';
+        $startTime       = substr($startTime, 0, 5) . ':00';
+        $endTime         = substr($endTime, 0, 5) . ':00';
         $existingBooking = !empty($excludeId) ? $this->bookingModel->find($excludeId) : null;
+        $recurrenceType  = strtolower(trim($recurrenceType));
+        $isRecurring     = (empty($excludeId) && $recurrenceType !== '' && $recurrenceType !== 'none');
+
+        if ($isRecurring) {
+            $expanded = $this->expandRecurrenceDates($meetingDate, $recurrenceType, (string) $recurrenceUntil);
+            if (!$expanded['ok']) {
+                return [
+                    'has_conflict' => true,
+                    'conflicts'    => [],
+                    'message'      => $expanded['message'],
+                ];
+            }
+
+            $dates = $expanded['dates'];
+            if ($timeError = $this->validateBookingTimeWindow($dates[0], $startTime, $endTime, null, true)) {
+                return ['has_conflict' => true, 'conflicts' => [], 'message' => $timeError];
+            }
+            $lastDate = (string) end($dates);
+            if ($timeError = $this->validateBookingTimeWindow($lastDate, $startTime, $endTime, null, true)) {
+                return ['has_conflict' => true, 'conflicts' => [], 'message' => $timeError];
+            }
+
+            $conflicts = $this->bookingModel->findConflictsForDates($roomId, $dates, $startTime, $endTime);
+            if (!empty($conflicts)) {
+                $first = $conflicts[0];
+                return [
+                    'has_conflict' => true,
+                    'conflicts'    => $conflicts,
+                    'message'      => sprintf(
+                        t('recurring_conflict_on_date', 'Bentrok pada %s dengan "%s" oleh %s (%s - %s).'),
+                        $first['meeting_date'],
+                        $first['title'],
+                        $first['host_name'] ?? t('other_organizer', 'Penyelenggara lain'),
+                        substr($first['start_time'], 0, 5),
+                        substr($first['end_time'], 0, 5)
+                    ),
+                ];
+            }
+
+            return [
+                'has_conflict'     => false,
+                'conflicts'        => [],
+                'occurrence_count' => count($dates),
+                'message'          => sprintf(
+                    t('recurring_avail_summary', 'Ruangan tersedia untuk seluruh %d sesi rapat rutin (%s s/d %s).'),
+                    count($dates),
+                    $dates[0],
+                    $lastDate
+                ),
+            ];
+        }
 
         if ($timeError = $this->validateBookingTimeWindow($meetingDate, $startTime, $endTime, $existingBooking)) {
             return [
@@ -66,16 +127,19 @@ class BookingService
     }
 
     /**
-     * Membuat pemesanan ruangan baru
+     * Membuat pemesanan ruangan baru (tunggal maupun rangkaian rapat rutin)
      */
     public function createBooking(int $userId, array $data, array $participantIds = []): array
     {
-        $roomId      = (int) ($data['room_id'] ?? 0);
-        $title       = trim($data['title'] ?? '');
-        $agenda      = trim($data['agenda'] ?? '');
-        $meetingDate = trim($data['meeting_date'] ?? '');
-        $startTime   = trim($data['start_time'] ?? '');
-        $endTime     = trim($data['end_time'] ?? '');
+        $roomId          = (int) ($data['room_id'] ?? 0);
+        $title           = trim($data['title'] ?? '');
+        $agenda          = trim($data['agenda'] ?? '');
+        $meetingDate     = trim($data['meeting_date'] ?? '');
+        $startTime       = trim($data['start_time'] ?? '');
+        $endTime         = trim($data['end_time'] ?? '');
+        $recurrenceType  = strtolower(trim((string) ($data['recurrence_type'] ?? 'none')));
+        $recurrenceUntil = trim((string) ($data['recurrence_until'] ?? ''));
+        $isRecurring     = ($recurrenceType !== '' && $recurrenceType !== 'none');
 
         // 1. Validasi dasar
         if (empty($roomId) || empty($title) || empty($meetingDate) || empty($startTime) || empty($endTime)) {
@@ -88,12 +152,33 @@ class BookingService
         $startTime = substr($startTime, 0, 5) . ':00';
         $endTime   = substr($endTime, 0, 5) . ':00';
 
-        // 2. Validasi rentang waktu & kebijakan advance booking dari system_settings
-        if ($timeError = $this->validateBookingTimeWindow($meetingDate, $startTime, $endTime)) {
+        // 2. Ekspansi tanggal & validasi rentang waktu
+        $dates = [$meetingDate];
+        if ($isRecurring) {
+            $expanded = $this->expandRecurrenceDates($meetingDate, $recurrenceType, $recurrenceUntil);
+            if (!$expanded['ok']) {
+                return [
+                    'success' => false,
+                    'message' => $expanded['message'],
+                ];
+            }
+            $dates = $expanded['dates'];
+        }
+
+        if ($timeError = $this->validateBookingTimeWindow($dates[0], $startTime, $endTime, null, $isRecurring)) {
             return [
                 'success' => false,
                 'message' => $timeError,
             ];
+        }
+        if ($isRecurring) {
+            $lastDate = (string) end($dates);
+            if ($timeError = $this->validateBookingTimeWindow($lastDate, $startTime, $endTime, null, true)) {
+                return [
+                    'success' => false,
+                    'message' => $timeError,
+                ];
+            }
         }
 
         // 3. Verifikasi ruangan aktif
@@ -105,47 +190,73 @@ class BookingService
             ];
         }
 
-        // 4. Generate kode booking unik: BK-YYYYMMDD-XXXX
-        $bookingCode = 'BK-' . date('Ymd', strtotime($meetingDate)) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        // 4. Susun payload sesi rapat (1 atau N sesi)
+        $recurrenceGroupId = $isRecurring
+            ? ('REC-' . date('Ymd', strtotime($dates[0])) . '-' . strtoupper(bin2hex(random_bytes(3))))
+            : null;
+        $payloads     = [];
+        $firstCode    = '';
+        $thingsVal    = isset($data['things_to_bring']) ? trim((string) $data['things_to_bring']) : null;
+        $attachFile   = !empty($data['attachment_file']) ? $data['attachment_file'] : null;
+        $attachName   = !empty($data['attachment_name']) ? $data['attachment_name'] : null;
 
-        $bookingPayload = [
-            'booking_code' => $bookingCode,
-            'room_id'      => $roomId,
-            'user_id'      => $userId,
-            'title'        => $title,
-            'agenda'       => $agenda,
-            'meeting_date' => $meetingDate,
-            'start_time'   => $startTime,
-            'end_time'     => $endTime,
-            'status'       => 'confirmed',
-        ];
+        foreach ($dates as $idx => $d) {
+            $code = 'BK-' . date('Ymd', strtotime($d)) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+            if ($idx === 0) {
+                $firstCode = $code;
+            }
+            $rowPayload = [
+                'booking_code'        => $code,
+                'room_id'             => $roomId,
+                'user_id'             => $userId,
+                'title'               => $title,
+                'agenda'              => $agenda,
+                'meeting_date'        => $d,
+                'start_time'          => $startTime,
+                'end_time'            => $endTime,
+                'status'              => 'confirmed',
+                'recurrence_group_id' => $recurrenceGroupId,
+                'recurrence_rule'     => $isRecurring ? $recurrenceType : null,
+            ];
+            if ($thingsVal !== null) {
+                $rowPayload['things_to_bring'] = $thingsVal;
+            }
+            if ($attachFile !== null) {
+                $rowPayload['attachment_file'] = $attachFile;
+            }
+            if ($attachName !== null) {
+                $rowPayload['attachment_name'] = $attachName;
+            }
+            $payloads[] = $rowPayload;
+        }
 
-        if (isset($data['things_to_bring'])) {
-            $bookingPayload['things_to_bring'] = trim($data['things_to_bring']);
-        }
-        if (!empty($data['attachment_file'])) {
-            $bookingPayload['attachment_file'] = $data['attachment_file'];
-        }
-        if (!empty($data['attachment_name'])) {
-            $bookingPayload['attachment_name'] = $data['attachment_name'];
-        }
-
-        // 5. Atomic collision check & create via model
-        $result = $this->bookingModel->createBooking($bookingPayload, $participantIds);
+        // 5. Atomic collision check & batch create via model
+        $result = $this->bookingModel->createBookingsBatch($payloads, $participantIds);
 
         if (!$result['success']) {
             if (!empty($result['conflicts'])) {
                 $c = $result['conflicts'][0];
-                return [
-                    'success'   => false,
-                    'conflicts' => $result['conflicts'],
-                    'message'   => sprintf(
+                $msg = $isRecurring && !empty($result['conflict_date'])
+                    ? sprintf(
+                        t('recurring_conflict_on_date', 'Bentrok pada %s dengan "%s" oleh %s (%s - %s).'),
+                        $result['conflict_date'],
+                        $c['title'],
+                        $c['host_name'] ?? t('other_organizer', 'Penyelenggara lain'),
+                        substr($c['start_time'], 0, 5),
+                        substr($c['end_time'], 0, 5)
+                    )
+                    : sprintf(
                         t('alert_booking_failed'),
                         $c['title'],
                         $c['host_name'] ?? 'Penyelenggara lain',
                         substr($c['start_time'], 0, 5),
                         substr($c['end_time'], 0, 5)
-                    ),
+                    );
+
+                return [
+                    'success'   => false,
+                    'conflicts' => $result['conflicts'],
+                    'message'   => $msg,
                 ];
             }
             return [
@@ -154,31 +265,53 @@ class BookingService
             ];
         }
 
-        // 6. Kirim notifikasi undangan ke partisipan (kecualikan host pembuat rapat)
+        // 6. Kirim notifikasi undangan ke partisipan (1 notifikasi tergabung untuk rapat rutin)
         $inviteeIds = array_diff($participantIds, [$userId]);
         if (!empty($inviteeIds)) {
             try {
-                $this->notificationService->notifyMeetingInvite(
-                    (int) $result['booking_id'],
-                    $inviteeIds,
-                    [
-                        'title'        => $title,
-                        'room_name'    => $room['name'] ?? 'Ruang Rapat',
-                        'meeting_date' => $meetingDate,
-                        'start_time'   => $startTime,
-                        'end_time'     => $endTime,
-                    ]
-                );
+                if ($isRecurring && count($dates) > 1) {
+                    $this->notificationService->notifyRecurringMeetingInvite(
+                        (int) $result['booking_id'],
+                        $inviteeIds,
+                        [
+                            'title'            => $title,
+                            'room_name'        => $room['name'] ?? 'Ruang Rapat',
+                            'first_date'       => $dates[0],
+                            'last_date'        => (string) end($dates),
+                            'occurrence_count' => count($dates),
+                            'recurrence_rule'  => $recurrenceType,
+                            'start_time'       => $startTime,
+                            'end_time'         => $endTime,
+                        ]
+                    );
+                } else {
+                    $this->notificationService->notifyMeetingInvite(
+                        (int) $result['booking_id'],
+                        $inviteeIds,
+                        [
+                            'title'        => $title,
+                            'room_name'    => $room['name'] ?? 'Ruang Rapat',
+                            'meeting_date' => $meetingDate,
+                            'start_time'   => $startTime,
+                            'end_time'     => $endTime,
+                        ]
+                    );
+                }
             } catch (\Throwable $e) {
                 log_message('error', t('alert_notification_send') . ' ' . $e->getMessage());
             }
         }
 
         return [
-            'success'      => true,
-            'booking_id'   => $result['booking_id'],
-            'booking_code' => $bookingCode,
-            'message'      => t('alert_booking_success'),
+            'success'             => true,
+            'booking_id'          => $result['booking_id'],
+            'booking_ids'         => $result['booking_ids'] ?? [$result['booking_id']],
+            'booking_code'        => $firstCode,
+            'occurrence_count'    => count($dates),
+            'recurrence_group_id' => $recurrenceGroupId,
+            'message'             => $isRecurring
+                ? sprintf(t('recurring_booking_success', 'Berhasil menjadwalkan %d sesi rapat rutin.'), count($dates))
+                : t('alert_booking_success'),
         ];
     }
 
@@ -304,6 +437,16 @@ class BookingService
             }
         }
 
+        // 1b. Notifikasi pencabutan undangan untuk peserta yang dicoret dari rapat
+        $removedInvitees = array_diff($result['removed_ids'] ?? [], [$actorUserId]);
+        if (!empty($removedInvitees)) {
+            try {
+                $this->notificationService->notifyParticipantRemoved($bookingId, $removedInvitees, $notifData);
+            } catch (\Throwable $e) {
+                log_message('error', t('alert_notification_send') . ' ' . $e->getMessage());
+            }
+        }
+
         // 2. Notifikasi perubahan jadwal/ruangan untuk peserta lama (+ host jika diubah oleh Admin)
         $oldStart = substr((string) $booking['start_time'], 0, 5) . ':00';
         $oldEnd   = substr((string) $booking['end_time'], 0, 5) . ':00';
@@ -336,9 +479,9 @@ class BookingService
     }
 
     /**
-     * Membatalkan pemesanan rapat dengan pemeriksaan otorisasi
+     * Membatalkan pemesanan rapat (satu sesi atau seluruh rangkaian rapat rutin mendatang)
      */
-    public function cancelBooking(int $bookingId, int $requestingUserId, string $reason = '', bool $isAdmin = false): array
+    public function cancelBooking(int $bookingId, int $requestingUserId, string $reason = '', bool $isAdmin = false, bool $cancelSeries = false): array
     {
         $booking = $this->bookingModel->getBookingById($bookingId);
         if (!$booking) {
@@ -349,6 +492,15 @@ class BookingService
             return ['success' => false, 'message' => t('booking_alrd_cancel')];
         }
 
+        if ($booking['status'] === 'completed') {
+            return ['success' => false, 'message' => t('cancel_locked_completed', 'Rapat yang sudah selesai tidak dapat dibatalkan.')];
+        }
+
+        $bookingStartTs = strtotime($booking['meeting_date'] . ' ' . $booking['start_time']);
+        if ($bookingStartTs !== false && $bookingStartTs <= time()) {
+            return ['success' => false, 'message' => t('cancel_locked_started', 'Rapat yang sedang berlangsung atau sudah lewat tidak dapat dibatalkan.')];
+        }
+
         // Otorisasi: hanya Host atau Admin yang dapat membatalkan
         if (!$isAdmin && (int)$booking['user_id'] !== $requestingUserId) {
             return [
@@ -357,21 +509,37 @@ class BookingService
             ];
         }
 
-        $ok = $this->bookingModel->cancelBooking($bookingId, $reason);
-        if ($ok) {
-            // Kirim notifikasi pembatalan rapat ke seluruh partisipan
+        $cancelledCount = 0;
+        $participantPool = array_map('intval', array_column($booking['participants'] ?? [], 'user_id'));
+
+        if ($cancelSeries && !empty($booking['recurrence_group_id'])) {
+            $seriesRes = $this->bookingModel->cancelUpcomingSeries((string) $booking['recurrence_group_id'], $reason, $bookingId);
+            $cancelledCount = (int) ($seriesRes['count'] ?? 0);
+            if (!empty($seriesRes['participant_ids'])) {
+                $participantPool = array_values(array_unique(array_merge($participantPool, $seriesRes['participant_ids'])));
+            }
+        } else {
+            if ($this->bookingModel->cancelBooking($bookingId, $reason)) {
+                $cancelledCount = 1;
+            }
+        }
+
+        if ($cancelledCount > 0) {
+            // Kirim notifikasi pembatalan rapat ke seluruh partisipan yang terdampak
             try {
-                $pIds = array_column($booking['participants'] ?? [], 'user_id');
-                // Masukkan host jika pembatalan dilakukan oleh admin
+                $pIds = $participantPool;
                 if ((int)$booking['user_id'] !== $requestingUserId) {
                     $pIds[] = (int)$booking['user_id'];
                 }
-                $pIds = array_diff($pIds, [$requestingUserId]);
+                $pIds = array_values(array_unique(array_diff($pIds, [$requestingUserId])));
                 if (!empty($pIds)) {
+                    $notifTitle = $cancelledCount > 1
+                        ? ($booking['title'] . ' (' . $cancelledCount . ' ' . t('recurring_sessions_unit', 'sesi') . ')')
+                        : $booking['title'];
                     $this->notificationService->notifyMeetingCancelled(
                         $bookingId,
                         $pIds,
-                        $booking['title'],
+                        $notifTitle,
                         $reason
                     );
                 }
@@ -379,7 +547,13 @@ class BookingService
                 log_message('error', t('alert_notification_cancel') . ' ' . $e->getMessage());
             }
 
-            return ['success' => true, 'message' => t('meeting_status_cancelled')];
+            return [
+                'success'         => true,
+                'cancelled_count' => $cancelledCount,
+                'message'         => $cancelledCount > 1
+                    ? sprintf(t('recurring_cancelled_success', '%d jadwal rapat rutin mendatang berhasil dibatalkan.'), $cancelledCount)
+                    : t('meeting_status_cancelled'),
+            ];
         }
         return ['success' => false, 'message' => t('failed_connection')];
     }
@@ -552,23 +726,25 @@ class BookingService
 
             $formatted[] = [
                 'id'              => (int) $event['id'],
-                'title'           => ($isCompleted ? '✓ ' : '') . $event['title'],
+                'title'           => ($isCompleted ? '✓ ' : (!empty($event['recurrence_group_id']) ? '↻ ' : '')) . $event['title'],
                 'start'           => $event['meeting_date'] . 'T' . $event['start_time'],
                 'end'             => $event['meeting_date'] . 'T' . $event['end_time'],
                 'backgroundColor' => $isCompleted ? '#64748b' : $color,
                 'borderColor'     => $isCompleted ? '#475569' : $color,
                 'textColor'       => '#ffffff',
                 'extendedProps'   => [
-                    'status'       => $event['status'],
-                    'booking_code' => $event['booking_code'],
-                    'room_name'    => $event['room_name'] ?? '',
-                    'branch_name'  => $event['branch_name'] ?? '',
-                    'host_name'    => $event['host_name'] ?? '',
-                    'department'   => $event['host_department'] ?? '',
-                    'agenda'       => $event['agenda'] ?? '',
-                    'start_time'   => substr($event['start_time'], 0, 5),
-                    'end_time'     => substr($event['end_time'], 0, 5),
-                    'date'         => $event['meeting_date'],
+                    'status'          => $event['status'],
+                    'booking_code'    => $event['booking_code'],
+                    'room_name'       => $event['room_name'] ?? '',
+                    'branch_name'     => $event['branch_name'] ?? '',
+                    'host_name'       => $event['host_name'] ?? '',
+                    'department'      => $event['host_department'] ?? '',
+                    'agenda'          => $event['agenda'] ?? '',
+                    'start_time'      => substr($event['start_time'], 0, 5),
+                    'end_time'        => substr($event['end_time'], 0, 5),
+                    'date'            => $event['meeting_date'],
+                    'is_recurring'    => !empty($event['recurrence_group_id']),
+                    'recurrence_rule' => $event['recurrence_rule'] ?? null,
                 ],
             ];
         }
@@ -577,9 +753,110 @@ class BookingService
     }
 
     /**
+     * Ekspansi daftar tanggal rapat rutin berdasarkan tipe pengulangan dan tanggal akhir
+     */
+    public function expandRecurrenceDates(string $startDate, string $recurrenceType, string $recurrenceUntil): array
+    {
+        $recurrenceType  = strtolower(trim($recurrenceType));
+        $recurrenceUntil = trim($recurrenceUntil);
+
+        if ($recurrenceType === '' || $recurrenceType === 'none') {
+            return ['ok' => true, 'dates' => [$startDate]];
+        }
+
+        if (!in_array($recurrenceType, self::VALID_RECURRENCE_TYPES, true)) {
+            return ['ok' => false, 'message' => t('recurring_invalid_type', 'Pola pengulangan rapat tidak valid.')];
+        }
+
+        if ($recurrenceUntil === '') {
+            return ['ok' => false, 'message' => t('recurring_until_required', 'Pilih tanggal akhir pengulangan rapat.')];
+        }
+
+        $startDt = \DateTimeImmutable::createFromFormat('!Y-m-d', $startDate);
+        $untilDt = \DateTimeImmutable::createFromFormat('!Y-m-d', $recurrenceUntil);
+        if (!$startDt || $startDt->format('Y-m-d') !== $startDate || !$untilDt || $untilDt->format('Y-m-d') !== $recurrenceUntil) {
+            return ['ok' => false, 'message' => t('invalid_time')];
+        }
+
+        if ($untilDt <= $startDt) {
+            return ['ok' => false, 'message' => t('recurring_until_after_start', 'Tanggal akhir pengulangan harus setelah tanggal mulai rapat.')];
+        }
+
+        if ($recurrenceType === 'weekdays' && (int) $startDt->format('N') >= 6) {
+            return ['ok' => false, 'message' => t('recurring_weekdays_weekend_start', 'Rapat rutin Hari Kerja (Senin-Jumat) harus dimulai pada hari kerja.')];
+        }
+
+        $dates = [];
+        if ($recurrenceType === 'daily') {
+            $cursor = $startDt;
+            while ($cursor <= $untilDt) {
+                $dates[] = $cursor->format('Y-m-d');
+                if (count($dates) > self::MAX_RECURRING_OCCURRENCES) {
+                    break;
+                }
+                $cursor = $cursor->modify('+1 day');
+            }
+        } elseif ($recurrenceType === 'weekdays') {
+            $cursor = $startDt;
+            while ($cursor <= $untilDt) {
+                if ((int) $cursor->format('N') <= 5) {
+                    $dates[] = $cursor->format('Y-m-d');
+                    if (count($dates) > self::MAX_RECURRING_OCCURRENCES) {
+                        break;
+                    }
+                }
+                $cursor = $cursor->modify('+1 day');
+            }
+        } elseif ($recurrenceType === 'weekly') {
+            $cursor = $startDt;
+            while ($cursor <= $untilDt) {
+                $dates[] = $cursor->format('Y-m-d');
+                if (count($dates) > self::MAX_RECURRING_OCCURRENCES) {
+                    break;
+                }
+                $cursor = $cursor->modify('+7 days');
+            }
+        } elseif ($recurrenceType === 'monthly') {
+            $anchorDay  = (int) $startDt->format('j');
+            $firstMonth = \DateTimeImmutable::createFromFormat('!Y-m-d', $startDt->format('Y-m-01'));
+            $step       = 0;
+            while (true) {
+                $monthBase   = $step === 0 ? $firstMonth : $firstMonth->modify("+{$step} months");
+                $daysInMonth = (int) $monthBase->format('t');
+                $day         = min($anchorDay, $daysInMonth);
+                $candidate   = $monthBase->setDate((int) $monthBase->format('Y'), (int) $monthBase->format('n'), $day);
+                if ($candidate > $untilDt) {
+                    break;
+                }
+                $dates[] = $candidate->format('Y-m-d');
+                if (count($dates) > self::MAX_RECURRING_OCCURRENCES) {
+                    break;
+                }
+                $step++;
+            }
+        }
+
+        if (count($dates) > self::MAX_RECURRING_OCCURRENCES) {
+            return [
+                'ok'      => false,
+                'message' => str_replace('___', (string) self::MAX_RECURRING_OCCURRENCES, t('recurring_max_sessions_error', 'Rapat rutin maksimal ___ sesi dalam satu rangkaian.')),
+            ];
+        }
+
+        if (count($dates) < 2) {
+            return [
+                'ok'      => false,
+                'message' => t('recurring_need_min_two', 'Rentang tanggal pengulangan minimal harus menghasilkan 2 sesi rapat.'),
+            ];
+        }
+
+        return ['ok' => true, 'dates' => $dates];
+    }
+
+    /**
      * Validasi aturan jam selesai, waktu lampau, min advance menit, dan max advance hari
      */
-    private function validateBookingTimeWindow(string $meetingDate, string $startTime, string $endTime, ?array $existingBooking = null): ?string
+    private function validateBookingTimeWindow(string $meetingDate, string $startTime, string $endTime, ?array $existingBooking = null, bool $isRecurringSeries = false): ?string
     {
         if ($endTime <= $startTime) {
             return t('booking_alert_time');
@@ -614,8 +891,15 @@ class BookingService
             }
         }
 
-        $maxAdvanceDays = max(1, (int) app_setting('booking_max_advance_days', '30'));
+        $singleMaxDays       = max(1, (int) app_setting('booking_max_advance_days', '30'));
+        $useRecurringHorizon = $isRecurringSeries || !empty($existingBooking['recurrence_group_id']);
+        $maxAdvanceDays      = $useRecurringHorizon
+            ? max($singleMaxDays, (int) app_setting('booking_max_recurring_days', '90'))
+            : $singleMaxDays;
         $maxAllowedDate = date('Y-m-d', strtotime("+{$maxAdvanceDays} days", $currentTs));
+        if (!empty($existingBooking['meeting_date']) && (string) $existingBooking['meeting_date'] > $maxAllowedDate) {
+            $maxAllowedDate = (string) $existingBooking['meeting_date'];
+        }
         if (date('Y-m-d', $meetingStartTs) > $maxAllowedDate) {
             return str_replace('___', (string) $maxAdvanceDays, t('booking_max_advance_error', 'Pemesanan maksimal dilakukan ___ hari ke depan.'));
         }

@@ -629,7 +629,7 @@
 
                         <div class="col-md-6">
                             <label for="bookDate" class="form-label small fw-semibold"><?= t('meeting_date') ?> <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control" id="bookDate" name="meeting_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required onchange="checkConflictLive();">
+                            <input type="date" class="form-control" id="bookDate" name="meeting_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required onchange="onBookDateChanged(); checkConflictLive();">
                         </div>
 
                         <div class="col-md-6">
@@ -642,6 +642,36 @@
                             <label for="bookEndTime" class="form-label small fw-semibold"><?= t('end_time') ?> <span class="text-danger">*</span></label>
                             <select class="form-select" id="bookEndTime" name="end_time" required onchange="checkConflictLive();">
                             </select>
+                        </div>
+
+                        <div class="col-12" id="recurrenceFieldsWrapper">
+                            <div class="row g-3 p-2.5 mx-0 bg-light border rounded-3">
+                                <div class="col-md-6 mt-0 py-1">
+                                    <label for="bookRecurrenceType" class="form-label small fw-semibold mb-1">
+                                        <i class="ti ti-repeat me-1 text-primary"></i><?= t('recurring_label', 'Pengulangan Rapat') ?>
+                                    </label>
+                                    <select class="form-select form-select-sm" id="bookRecurrenceType" name="recurrence_type" onchange="onRecurrenceTypeChanged();">
+                                        <option value="none"><?= t('recurring_opt_none', 'Tidak Berulang (Satu Sesi)') ?></option>
+                                        <option value="daily"><?= t('recurring_opt_daily', 'Setiap Hari') ?></option>
+                                        <option value="weekdays"><?= t('recurring_opt_weekdays', 'Hari Kerja (Senin - Jumat)') ?></option>
+                                        <option value="weekly"><?= t('recurring_opt_weekly', 'Mingguan (Hari yang Sama)') ?></option>
+                                        <option value="monthly"><?= t('recurring_opt_monthly', 'Bulanan (Tanggal yang Sama)') ?></option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mt-0 py-1 d-none" id="recurrenceUntilCol">
+                                    <?php
+                                    $cfgSingleMaxDays    = max(1, (int) app_setting('booking_max_advance_days', '30'));
+                                    $cfgRecurringMaxDays = max($cfgSingleMaxDays, (int) app_setting('booking_max_recurring_days', '90'));
+                                    $recHintTpl          = t('recurring_max_hint_dyn', 'Maks. __SESSIONS__ sesi dalam __DAYS__ hari ke depan.');
+                                    $recHintText         = str_replace(['__SESSIONS__', '__DAYS__'], [(string) \App\Services\BookingService::MAX_RECURRING_OCCURRENCES, (string) $cfgRecurringMaxDays], $recHintTpl);
+                                    ?>
+                                    <label for="bookRecurrenceUntil" class="form-label small fw-semibold mb-1">
+                                        <?= t('recurring_until_label', 'Ulangi Sampai Tanggal') ?> <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="date" class="form-control form-control-sm" id="bookRecurrenceUntil" name="recurrence_until" onchange="checkConflictLive();">
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;"><?= html_escape($recHintText) ?></small>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-12">
@@ -797,6 +827,7 @@
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="detailRoomBadge">-</span>
                         <span class="badge bg-light text-slate-700 border d-none" id="detailBranchBadge">-</span>
                         <span class="badge" id="detailStatusBadge">-</span>
+                        <span class="badge bg-info-subtle text-info border border-info-subtle d-none" id="detailRecurringBadge"></span>
                     </div>
                     <h5 class="modal-title fw-bold text-break" id="detailTitle">-</h5>
                 </div>
@@ -1228,6 +1259,80 @@
         }
     }
 
+    const recurrenceRuleLabels = {
+        daily: <?= jt('recurring_badge_daily', 'Rutin Harian') ?>,
+        weekdays: <?= jt('recurring_badge_weekdays', 'Rutin Hari Kerja') ?>,
+        weekly: <?= jt('recurring_badge_weekly', 'Rutin Mingguan') ?>,
+        monthly: <?= jt('recurring_badge_monthly', 'Rutin Bulanan') ?>
+    };
+
+    function addDaysToIsoDate(isoDate, days) {
+        const dt = new Date(isoDate + 'T00:00:00');
+        if (isNaN(dt.getTime())) return isoDate;
+        dt.setDate(dt.getDate() + days);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    const singleMaxAdvanceDays = <?= max(1, (int) app_setting('booking_max_advance_days', '30')) ?>;
+    const recurringMaxAdvanceDays = <?= max(max(1, (int) app_setting('booking_max_advance_days', '30')), (int) app_setting('booking_max_recurring_days', '90')) ?>;
+
+    function onBookDateChanged() {
+        const bookDateEl = document.getElementById('bookDate');
+        const editId = document.getElementById('bookEditId').value;
+        const recType = document.getElementById('bookRecurrenceType').value;
+        const untilInput = document.getElementById('bookRecurrenceUntil');
+        const todayIso = '<?= date('Y-m-d') ?>';
+        if (!bookDateEl || !untilInput) return;
+
+        if (!editId) {
+            const maxStartOffset = recType === 'none'
+                ? singleMaxAdvanceDays
+                : Math.max(0, recurringMaxAdvanceDays - 1);
+            const maxStartIso = addDaysToIsoDate(todayIso, maxStartOffset);
+            bookDateEl.max = maxStartIso;
+            if (bookDateEl.value && bookDateEl.value > maxStartIso) {
+                bookDateEl.value = maxStartIso;
+            }
+        }
+
+        const startDate = bookDateEl.value;
+        if (!startDate) return;
+
+        const maxUntil = addDaysToIsoDate(todayIso, recurringMaxAdvanceDays);
+        const rawMinUntil = addDaysToIsoDate(startDate, 1);
+        const minUntil = rawMinUntil > maxUntil ? maxUntil : rawMinUntil;
+        untilInput.min = minUntil;
+        untilInput.max = maxUntil;
+
+        if (recType !== 'none' && (!untilInput.value || untilInput.value <= startDate || untilInput.value > maxUntil)) {
+            const offsetDays = recType === 'monthly' ? 62 : (recType === 'weekly' ? 21 : 4);
+            const candidate = addDaysToIsoDate(startDate, offsetDays);
+            untilInput.value = candidate > maxUntil ? maxUntil : candidate;
+        }
+    }
+
+    function onRecurrenceTypeChanged() {
+        const recType = document.getElementById('bookRecurrenceType').value;
+        const untilCol = document.getElementById('recurrenceUntilCol');
+        const untilInput = document.getElementById('bookRecurrenceUntil');
+        if (!untilCol || !untilInput) return;
+
+        if (recType === 'none') {
+            untilCol.classList.add('d-none');
+            untilInput.required = false;
+            untilInput.value = '';
+            onBookDateChanged();
+        } else {
+            untilCol.classList.remove('d-none');
+            untilInput.required = true;
+            onBookDateChanged();
+        }
+        checkConflictLive();
+    }
+
     function resetBookingModalMode() {
         cleanupTempSelectOptions();
         editingOriginalSlot = null;
@@ -1239,6 +1344,18 @@
         btnSubmit.textContent = <?= jt('btn_confirm') ?>;
         const attachBox = document.getElementById('existingAttachmentBox');
         if (attachBox) attachBox.classList.add('d-none');
+
+        const recWrapper = document.getElementById('recurrenceFieldsWrapper');
+        const recType = document.getElementById('bookRecurrenceType');
+        const untilCol = document.getElementById('recurrenceUntilCol');
+        const untilInput = document.getElementById('bookRecurrenceUntil');
+        if (recWrapper) recWrapper.classList.remove('d-none');
+        if (recType) recType.value = 'none';
+        if (untilCol) untilCol.classList.add('d-none');
+        if (untilInput) {
+            untilInput.required = false;
+            untilInput.value = '';
+        }
     }
 
     function toggleRemoveExistingAttachment() {
@@ -1276,6 +1393,7 @@
         const todayStr = '<?= date('Y-m-d') ?>';
         const targetDate = date || todayStr;
         document.getElementById('bookDate').value = targetDate;
+        onBookDateChanged();
 
         const defaultSlot = getNextUpcomingSlot();
         document.getElementById('bookStartTime').value = start || defaultSlot.start;
@@ -1352,6 +1470,9 @@
         document.getElementById('bookingModalLabel').textContent = <?= jt('booking_edit_modal_title', 'Ubah / Reschedule Jadwal Rapat') ?>;
         document.getElementById('btnSubmitBooking').textContent = <?= jt('btn_save_changes', 'Simpan Perubahan') ?>;
 
+        const recWrapper = document.getElementById('recurrenceFieldsWrapper');
+        if (recWrapper) recWrapper.classList.add('d-none');
+
         const roomSelect = document.getElementById('bookRoomId');
         ensureSelectOption(roomSelect, b.room_id, b.room_name || ('Room #' + b.room_id));
         if (!roomSelect.querySelector(`option[value="${b.room_id}"][data-capacity]`)) {
@@ -1364,7 +1485,9 @@
         }
         roomSelect.value = String(b.room_id);
 
-        document.getElementById('bookDate').value = b.meeting_date;
+        const bookDateEl = document.getElementById('bookDate');
+        bookDateEl.removeAttribute('max');
+        bookDateEl.value = b.meeting_date;
 
         const startSelect = document.getElementById('bookStartTime');
         const endSelect = document.getElementById('bookEndTime');
@@ -1617,6 +1740,13 @@
         formData.append('end_time', end);
         if (editId) {
             formData.append('exclude_id', editId);
+        } else {
+            const recTypeEl = document.getElementById('bookRecurrenceType');
+            const recUntilEl = document.getElementById('bookRecurrenceUntil');
+            if (recTypeEl && recTypeEl.value && recTypeEl.value !== 'none') {
+                formData.append('recurrence_type', recTypeEl.value);
+                formData.append('recurrence_until', recUntilEl ? recUntilEl.value : '');
+            }
         }
 
         fetch('<?= site_url("dashboard/check_slot") ?>', {
@@ -1847,6 +1977,18 @@
                         } else {
                             statusBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle ms-1';
                             statusBadge.textContent = '<?= t('meetings_filter_upcoming') ?>';
+                        }
+                    }
+
+                    // Recurring Series Badge in Modal Header
+                    const recurringBadge = document.getElementById('detailRecurringBadge');
+                    if (recurringBadge) {
+                        if (b.recurrence_group_id) {
+                            const ruleLabel = recurrenceRuleLabels[b.recurrence_rule] || <?= jt('recurring_badge_default', 'Rapat Rutin') ?>;
+                            recurringBadge.innerHTML = '<i class="ti ti-repeat me-1"></i>' + escapeHtml(ruleLabel);
+                            recurringBadge.classList.remove('d-none');
+                        } else {
+                            recurringBadge.classList.add('d-none');
                         }
                     }
 

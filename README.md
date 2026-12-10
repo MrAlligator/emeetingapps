@@ -17,10 +17,10 @@ In multi-branch offices, managing shared meeting rooms through group chats or sp
 E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and role administration in a single web portal backed by a 16-table SQL Server schema:
 
 - **Concurrency-safe room booking (`sp_getapplock`):** Reservation writes acquire a SQL Server transaction-scoped application mutex before validating time-slot overlaps, preventing race-condition double-bookings under concurrent requests.
-- **Live branch availability, in-place rescheduling, cancellation & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers (and authorized Admins) can edit or reschedule upcoming and ongoing meetings in place (`/dashboard/update-booking` — preserving booking codes, tasks, and attachments while notifying newly added vs. continuing attendees), cancel upcoming bookings with a recorded reason (`/my-bookings/cancel`), or trigger early checkout (`finish-early`) to release the room back to the pool immediately.
+- **Live branch availability, recurring series, in-place rescheduling, cancellation & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers (and authorized Admins) can book atomic **recurring meeting series** (Daily, Workdays Mon–Fri, Weekly, Monthly up to 24 sessions / 90 days with deadlock-free sorted `sp_getapplock` validation and a single consolidated invite notification), edit or reschedule individual sessions in place (`/dashboard/update-booking`), cancel a single session or all upcoming sessions in a series (`/my-bookings/cancel`), or trigger early checkout (`finish-early`) to release the room immediately.
 - **Meeting minutes & action-item tracking:** Organizers attach meeting materials, record minutes directly on the booking, and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates, status tracking, and in-app inbox notifications.
 - **Dynamic Role & Permission Matrix UI (`/master/access`):** Superadmins can create custom roles, rename or delete unused roles, and toggle per-menu permissions (`create`, `read`, `update`, `delete`, `print`) live in the browser without editing SQL. Includes responsive mobile permission chip cards, per-request permission caching, separation of `update` vs. `delete` (activation toggle) across master data, privilege-escalation checks, and anti-lockout guards that prevent Superadmin from revoking its own administrative access.
-- **Bilingual UI (EN / ID):** Complete runtime language switching across views, real-time AJAX polling, SweetAlert dialogs, validation messages, and notifications, backed by a 793-key database translation dictionary (`app_translations`), a JSON-safe `jt()` script helper, and automatic translation cache invalidation on locale switch.
+- **Bilingual UI (EN / ID):** Complete runtime language switching across views, real-time AJAX polling, SweetAlert dialogs, validation messages, and notifications, backed by an 827-key database translation dictionary (`app_translations`), a JSON-safe `jt()` script helper, and automatic translation cache invalidation on locale switch.
 - **Defense-in-depth application security:**
   - **Global session-backed CSRF & input sanitization:** Enforces server-side session CSRF tokens across all state-changing web routes (`POST`, `PUT`, `PATCH`, `DELETE`, exempting stateless Bearer-token `/api/v1/*` endpoints) with an automatic same-origin `X-CSRF-TOKEN` header guard for `fetch()` and jQuery `$.ajax()`, paired with CodeIgniter's `InvalidChars` filter to block null-byte (`\0`) and malformed UTF-8 payloads.
   - **Binary magic-byte upload validation:** Meeting attachments and profile avatars inspect the first 4 KB of file bytes and format signatures (`%PDF-`, ZIP/OOXML, OLE2, image headers) to block disguised executables (`MZ`, `ELF`, shebangs) and embedded PHP payloads, strip SVG script vectors, and store uploads under CSPRNG random hex filenames.
@@ -54,7 +54,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 2. **Initialize the SQL Server database**
    Execute the two SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
-   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 793 EN/ID translations, sample branch/room data, and demo accounts.
+   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 827 EN/ID translations, sample branch/room data, and demo accounts.
 
 3. **Configure environment variables**
    ```bash
@@ -83,7 +83,7 @@ For the step-by-step per-role operational manual and meeting lifecycle diagram, 
 
 ## Open-Core Repository Scope
 
-All core portal workflows (authentication, `sp_getapplock` room scheduling, in-place meeting rescheduling, booking cancellation and early room release, meeting minutes, file attachments, participant action items, inbox notifications, and dynamic Role & Permission Matrix administration) are complete and runnable in this repository.
+All core portal workflows (authentication, `sp_getapplock` room scheduling, recurring meeting series, in-place meeting rescheduling, booking cancellation and early room release, meeting minutes, file attachments, participant action items, inbox notifications, and dynamic Role & Permission Matrix administration) are complete and runnable in this repository.
 
 Four commercial on-premise add-on handlers under `app/Enterprise/` (Digital Door Kiosk Display `/display`, Thermal 80mm QR Door Pass, White-Label Branding Saver, and Mobile REST API v1 handlers `/api/v1/*`) are omitted from this public edition and return a *Portfolio Demo Edition* notice when called.
 

@@ -30,7 +30,9 @@ class BookingModel extends Model
         'notulensi_submitted_by',
         'things_to_bring',
         'attachment_file',
-        'attachment_name'
+        'attachment_name',
+        'recurrence_group_id',
+        'recurrence_rule',
     ];
 
     // Dates
@@ -85,18 +87,47 @@ class BookingModel extends Model
     }
 
     /**
-     * Get user's meetings (organized by user OR user invited)
+     * Hitung jumlah rapat aktif pengguna hari ini yang belum selesai
      */
-    public function getUserMeetings(int $userId, int $limit = 50): array
+    public function countUserActiveTodayMeetings(int $userId, ?string $today = null, ?string $nowTime = null): int
     {
-        $caseRole = "(CASE WHEN bookings.user_id = " . (int)$userId . " THEN 'host' ELSE 'participant' END) AS user_role";
+        $today   = $today ?? date('Y-m-d');
+        $nowTime = $nowTime ?? date('H:i:s');
+        $uid     = (int) $userId;
 
-        return $this->distinct()
-            ->select('
+        return (int) $this->where('bookings.meeting_date', $today)
+            ->where('bookings.status', 'confirmed')
+            ->where('bookings.end_time >', $nowTime)
+            ->where("(bookings.user_id = {$uid} OR EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$uid}))", null, false)
+            ->countAllResults();
+    }
+
+    /**
+     * Get user's meetings (organized by user OR user invited), prioritizing today, pending minutes, and nearest upcoming sessions
+     */
+    public function getUserMeetings(int $userId, int $limit = 300): array
+    {
+        $uid   = (int) $userId;
+        $today = date('Y-m-d');
+        $caseRole = "(CASE WHEN bookings.user_id = {$uid} THEN 'host' ELSE 'participant' END) AS user_role";
+        $priorityOrder = "
+            CASE
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date = '{$today}' THEN 0
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date < '{$today}' AND (bookings.notulensi IS NULL OR DATALENGTH(bookings.notulensi) = 0) THEN 1
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date > '{$today}' THEN 2
+                ELSE 3
+            END ASC,
+            CASE WHEN bookings.status = 'confirmed' AND bookings.meeting_date >= '{$today}' THEN DATEDIFF(day, '{$today}', bookings.meeting_date) ELSE 999999 END ASC,
+            bookings.meeting_date DESC,
+            bookings.start_time ASC
+        ";
+
+        return $this->select('
                 bookings.id, bookings.booking_code, bookings.title, bookings.agenda, bookings.meeting_date, 
                 bookings.start_time, bookings.end_time, bookings.status, bookings.cancelled_at, bookings.cancel_reason,
                 bookings.notulensi, bookings.notulensi_submitted_at,
                 bookings.things_to_bring, bookings.attachment_file, bookings.attachment_name,
+                bookings.recurrence_group_id, bookings.recurrence_rule,
                 r.name AS room_name, r.floor, r.color_code, r.branch_id,
                 br.name AS branch_name, br.city AS branch_city,
                 u.id AS host_id, u.full_name AS host_name, u.department AS host_department,
@@ -104,38 +135,41 @@ class BookingModel extends Model
             ->join('rooms r', 'r.id = bookings.room_id', 'inner')
             ->join('branches br', 'br.id = r.branch_id', 'left')
             ->join('users u', 'u.id = bookings.user_id', 'inner')
-            ->join('booking_participants bp', 'bp.booking_id = bookings.id', 'left')
-            ->groupStart()
-            ->where('bookings.user_id', $userId)
-            ->orWhere('bp.user_id', $userId)
-            ->groupEnd()
-            ->orderBy('bookings.meeting_date', 'DESC')
-            ->orderBy('bookings.start_time', 'DESC')
+            ->where("(bookings.user_id = {$uid} OR EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$uid}))", null, false)
+            ->orderBy($priorityOrder, '', false)
             ->findAll($limit);
     }
 
     /**
-     * Get all meetings across all users
-     *
-     * @param int|null $currentUserId ID pengguna saat ini untuk identifikasi peran (host, participant, other)
-     * @param int $limit Batas jumlah record
-     * @return array
+     * Get all meetings across all users, prioritizing today, pending minutes, and nearest upcoming sessions
      */
-    public function getAllMeetings(?int $currentUserId = null, int $limit = 100): array
+    public function getAllMeetings(?int $currentUserId = null, int $limit = 500): array
     {
-        $userId = $currentUserId ?? (int) session('user_id');
+        $uid   = (int) ($currentUserId ?? session('user_id'));
+        $today = date('Y-m-d');
         $caseRole = "(CASE 
-            WHEN bookings.user_id = " . (int)$userId . " THEN 'host' 
-            WHEN bp.user_id IS NOT NULL THEN 'participant' 
+            WHEN bookings.user_id = {$uid} THEN 'host' 
+            WHEN EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$uid}) THEN 'participant' 
             ELSE 'other' 
         END) AS user_role";
+        $priorityOrder = "
+            CASE
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date = '{$today}' THEN 0
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date < '{$today}' AND (bookings.notulensi IS NULL OR DATALENGTH(bookings.notulensi) = 0) THEN 1
+                WHEN bookings.status = 'confirmed' AND bookings.meeting_date > '{$today}' THEN 2
+                ELSE 3
+            END ASC,
+            CASE WHEN bookings.status = 'confirmed' AND bookings.meeting_date >= '{$today}' THEN DATEDIFF(day, '{$today}', bookings.meeting_date) ELSE 999999 END ASC,
+            bookings.meeting_date DESC,
+            bookings.start_time ASC
+        ";
 
-        return $this->distinct()
-            ->select('
+        return $this->select('
                 bookings.id, bookings.booking_code, bookings.title, bookings.agenda, bookings.meeting_date, 
                 bookings.start_time, bookings.end_time, bookings.status, bookings.cancelled_at, bookings.cancel_reason,
                 bookings.notulensi, bookings.notulensi_submitted_at,
                 bookings.things_to_bring, bookings.attachment_file, bookings.attachment_name,
+                bookings.recurrence_group_id, bookings.recurrence_rule,
                 r.name AS room_name, r.floor, r.color_code, r.branch_id,
                 br.name AS branch_name, br.city AS branch_city,
                 u.id AS host_id, u.full_name AS host_name, u.department AS host_department,
@@ -143,34 +177,47 @@ class BookingModel extends Model
             ->join('rooms r', 'r.id = bookings.room_id', 'inner')
             ->join('branches br', 'br.id = r.branch_id', 'left')
             ->join('users u', 'u.id = bookings.user_id', 'inner')
-            ->join('booking_participants bp', 'bp.booking_id = bookings.id AND bp.user_id = ' . (int)$userId, 'left')
-            ->orderBy('bookings.meeting_date', 'DESC')
-            ->orderBy('bookings.start_time', 'DESC')
+            ->orderBy($priorityOrder, '', false)
             ->findAll($limit);
     }
 
-    public function get_all_meetings(?int $currentUserId = null, int $limit = 100): array
+    public function get_all_meetings(?int $currentUserId = null, int $limit = 500): array
     {
         return $this->getAllMeetings($currentUserId, $limit);
     }
 
-    public function get_user_meetings(int $userId, int $limit = 50): array
+    public function get_user_meetings(int $userId, int $limit = 300): array
     {
         return $this->getUserMeetings($userId, $limit);
     }
 
     /**
-     * Cari bentrok jadwal ruangan
+     * Cari bentrok jadwal ruangan untuk satu tanggal
      */
     public function findConflicts(int $roomId, string $meetingDate, string $startTime, string $endTime, ?int $excludeId = null): array
     {
+        return $this->findConflictsForDates($roomId, [$meetingDate], $startTime, $endTime, $excludeId);
+    }
+
+    /**
+     * Cari bentrok jadwal ruangan untuk satu atau banyak tanggal sekaligus (mencegah N+1 query pada rapat rutin)
+     */
+    public function findConflictsForDates(int $roomId, array $meetingDates, string $startTime, string $endTime, ?int $excludeId = null): array
+    {
+        $cleanDates = array_values(array_unique(array_filter($meetingDates)));
+        if (empty($cleanDates)) {
+            return [];
+        }
+
         $builder = $this->select('bookings.*, u.full_name AS host_name')
             ->join('users u', 'u.id = bookings.user_id', 'left')
             ->where('bookings.room_id', $roomId)
-            ->where('bookings.meeting_date', $meetingDate)
+            ->whereIn('bookings.meeting_date', $cleanDates)
             ->where('bookings.status !=', 'cancelled')
             ->where('bookings.start_time <', $endTime)
-            ->where('bookings.end_time >', $startTime);
+            ->where('bookings.end_time >', $startTime)
+            ->orderBy('bookings.meeting_date', 'ASC')
+            ->orderBy('bookings.start_time', 'ASC');
 
         if (!empty($excludeId)) {
             $builder->where('bookings.id !=', $excludeId);
@@ -225,41 +272,90 @@ class BookingModel extends Model
     }
 
     /**
-     * Simpan pemesanan rapat baru beserta peserta (dengan transaksi)
+     * Simpan satu pemesanan rapat baru beserta peserta (dengan transaksi)
      */
     public function createBooking(array $payload, array $participantIds = []): array
     {
+        return $this->createBookingsBatch([$payload], $participantIds);
+    }
+
+    /**
+     * Simpan satu atau rangkaian rapat rutin secara atomik (all-or-nothing dengan kunci sp_getapplock terurut)
+     */
+    public function createBookingsBatch(array $payloads, array $participantIds = []): array
+    {
+        if (empty($payloads)) {
+            return ['success' => false, 'message' => t('failed_save', 'Gagal menyimpan data rapat.')];
+        }
+
         $db = \Config\Database::connect();
         $db->transStart();
 
-        // Mutex Concurrency Lock: Kunci ruangan dan tanggal ini di level SQL Server
-        // Mencegah race condition ketika ribuan request mencoba booking slot yang sama persis
-        $lockResource = 'lock_room_' . (int)$payload['room_id'] . '_' . str_replace('-', '', (string)($payload['meeting_date'] ?? ''));
-        $db->query("EXEC sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", [$lockResource]);
+        $lockResources = [];
+        foreach ($payloads as $p) {
+            $lockResources[] = 'lock_room_' . (int) $p['room_id'] . '_' . str_replace('-', '', (string) ($p['meeting_date'] ?? ''));
+        }
+        $lockResources = array_values(array_unique($lockResources));
+        sort($lockResources);
 
-        $conflicts = $this->findConflicts(
-            (int)$payload['room_id'],
-            $payload['meeting_date'],
-            $payload['start_time'],
-            $payload['end_time']
-        );
-
-        if (!empty($conflicts)) {
-            $db->transRollback();
-            return ['success' => false, 'conflicts' => $conflicts];
+        foreach ($lockResources as $res) {
+            $db->query("EXEC sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", [$res]);
         }
 
-        $bookingId = $this->insert($payload, true);
+        // Optimasi batch: bila semua sesi berada di ruangan & jam yang sama, cukup 1 query WHERE IN
+        $firstSlot = $payloads[0];
+        $uniformSlot = true;
+        foreach ($payloads as $p) {
+            if ((int) $p['room_id'] !== (int) $firstSlot['room_id'] || $p['start_time'] !== $firstSlot['start_time'] || $p['end_time'] !== $firstSlot['end_time']) {
+                $uniformSlot = false;
+                break;
+            }
+        }
 
-        if (!empty($participantIds) && is_array($participantIds)) {
-            $participantsData = [];
-            foreach ($participantIds as $pId) {
-                $participantsData[] = [
-                    'booking_id' => $bookingId,
-                    'user_id'    => (int)$pId,
-                    'created_at' => date('Y-m-d H:i:s'),
+        if ($uniformSlot) {
+            $allDates  = array_column($payloads, 'meeting_date');
+            $conflicts = $this->findConflictsForDates((int) $firstSlot['room_id'], $allDates, $firstSlot['start_time'], $firstSlot['end_time']);
+            if (!empty($conflicts)) {
+                $db->transRollback();
+                return [
+                    'success'       => false,
+                    'conflicts'     => $conflicts,
+                    'conflict_date' => $conflicts[0]['meeting_date'] ?? $firstSlot['meeting_date'],
                 ];
             }
+        } else {
+            foreach ($payloads as $p) {
+                $conflicts = $this->findConflicts((int) $p['room_id'], $p['meeting_date'], $p['start_time'], $p['end_time']);
+                if (!empty($conflicts)) {
+                    $db->transRollback();
+                    return [
+                        'success'       => false,
+                        'conflicts'     => $conflicts,
+                        'conflict_date' => $p['meeting_date'],
+                    ];
+                }
+            }
+        }
+
+        $cleanParticipants = array_values(array_unique(array_filter(array_map('intval', $participantIds))));
+        $now               = date('Y-m-d H:i:s');
+        $bookingIds        = [];
+        $participantsData  = [];
+
+        foreach ($payloads as $p) {
+            $bId = (int) $this->insert($p, true);
+            $bookingIds[] = $bId;
+
+            foreach ($cleanParticipants as $pId) {
+                $participantsData[] = [
+                    'booking_id' => $bId,
+                    'user_id'    => $pId,
+                    'created_at' => $now,
+                ];
+            }
+        }
+
+        if (!empty($participantsData)) {
             $db->table('booking_participants')->insertBatch($participantsData);
         }
 
@@ -269,7 +365,11 @@ class BookingModel extends Model
             return ['success' => false, 'message' => t('failed_save', 'Gagal menyimpan data rapat.')];
         }
 
-        return ['success' => true, 'booking_id' => $bookingId];
+        return [
+            'success'     => true,
+            'booking_id'  => $bookingIds[0],
+            'booking_ids' => $bookingIds,
+        ];
     }
 
     /**
@@ -365,6 +465,77 @@ class BookingModel extends Model
             'cancelled_at'  => date('Y-m-d H:i:s'),
             'cancel_reason' => $reason,
         ]);
+    }
+
+    /**
+     * Batalkan seluruh jadwal mendatang dalam satu rangkaian rapat rutin (recurrence_group_id)
+     *
+     * @return array{count:int, booking_ids:int[], participant_ids:int[]}
+     */
+    public function cancelUpcomingSeries(string $recurrenceGroupId, string $reason = '', ?int $includeBookingId = null): array
+    {
+        if ($recurrenceGroupId === '') {
+            return ['count' => 0, 'booking_ids' => [], 'participant_ids' => []];
+        }
+
+        $today   = date('Y-m-d');
+        $nowTime = date('H:i:s');
+        $now     = date('Y-m-d H:i:s');
+        $db      = \Config\Database::connect();
+
+        $db->transStart();
+
+        $builder = $this->select('id')
+            ->where('recurrence_group_id', $recurrenceGroupId)
+            ->where('status', 'confirmed')
+            ->groupStart()
+                ->where('meeting_date >', $today)
+                ->orGroupStart()
+                    ->where('meeting_date', $today)
+                    ->where('start_time >', $nowTime)
+                ->groupEnd();
+
+        if (!empty($includeBookingId)) {
+            $builder->orWhere('id', (int) $includeBookingId);
+        }
+
+        $rows = $builder->groupEnd()->findAll();
+
+        if (empty($rows)) {
+            $db->transComplete();
+            return ['count' => 0, 'booking_ids' => [], 'participant_ids' => []];
+        }
+
+        $ids = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
+
+        $partRows = $db->table('booking_participants')
+            ->distinct()
+            ->select('user_id')
+            ->whereIn('booking_id', $ids)
+            ->get()
+            ->getResultArray();
+        $participantIds = array_values(array_unique(array_filter(array_map('intval', array_column($partRows, 'user_id')))));
+
+        $db->table($this->table)
+            ->whereIn('id', $ids)
+            ->update([
+                'status'        => 'cancelled',
+                'cancelled_at'  => $now,
+                'cancel_reason' => $reason,
+                'updated_at'    => $now,
+            ]);
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return ['count' => 0, 'booking_ids' => [], 'participant_ids' => []];
+        }
+
+        return [
+            'count'           => count($ids),
+            'booking_ids'     => $ids,
+            'participant_ids' => $participantIds,
+        ];
     }
 
     /**

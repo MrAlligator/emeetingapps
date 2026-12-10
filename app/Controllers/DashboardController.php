@@ -53,10 +53,7 @@ class DashboardController extends BaseController
         $today = date('Y-m-d');
         $now_time = date('H:i:s');
         $user_id = (int) ($this->currentUser['id'] ?? session('user_id'));
-        $user_all_meetings = $this->bookingModel->get_user_meetings($user_id, 20);
-        $my_today_meetings = array_filter($user_all_meetings, function ($m) use ($today, $now_time) {
-            return $m['meeting_date'] === $today && $m['status'] === 'confirmed' && $m['end_time'] > $now_time;
-        });
+        $count_my_today_meetings = $this->bookingModel->countUserActiveTodayMeetings($user_id, $today, $now_time);
 
         $data = [
             'branches'                => $branches,
@@ -65,7 +62,7 @@ class DashboardController extends BaseController
             'departments'             => $departments,
             'users'                   => $users,
             'current_user'            => $currentUser,
-            'count_my_today_meetings' => count($my_today_meetings),
+            'count_my_today_meetings' => $count_my_today_meetings,
         ];
         $data = array_merge($data, $dashboardStatus);
 
@@ -205,11 +202,13 @@ class DashboardController extends BaseController
      */
     public function checkSlot(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $roomId      = (int) $this->request->getPost('room_id');
-        $meetingDate = (string) $this->request->getPost('meeting_date');
-        $startTime   = (string) $this->request->getPost('start_time');
-        $endTime     = (string) $this->request->getPost('end_time');
-        $excludeId   = $this->request->getPost('exclude_id') ? (int) $this->request->getPost('exclude_id') : null;
+        $roomId          = (int) $this->request->getPost('room_id');
+        $meetingDate     = (string) $this->request->getPost('meeting_date');
+        $startTime       = (string) $this->request->getPost('start_time');
+        $endTime         = (string) $this->request->getPost('end_time');
+        $excludeId       = $this->request->getPost('exclude_id') ? (int) $this->request->getPost('exclude_id') : null;
+        $recurrenceType  = (string) ($this->request->getPost('recurrence_type') ?? 'none');
+        $recurrenceUntil = (string) ($this->request->getPost('recurrence_until') ?? '');
 
         if (empty($roomId) || empty($meetingDate) || empty($startTime) || empty($endTime)) {
             return $this->response->setJSON([
@@ -218,7 +217,7 @@ class DashboardController extends BaseController
             ]);
         }
 
-        $check = $this->bookingService->checkAvailability($roomId, $meetingDate, $startTime, $endTime, $excludeId);
+        $check = $this->bookingService->checkAvailability($roomId, $meetingDate, $startTime, $endTime, $excludeId, $recurrenceType, $recurrenceUntil);
 
         return $this->response->setJSON($check);
     }
@@ -280,15 +279,17 @@ class DashboardController extends BaseController
         }
 
         $payload = [
-            'room_id'         => $roomId,
-            'title'           => $title,
-            'agenda'          => $agenda,
-            'meeting_date'    => $meetingDate,
-            'start_time'      => $startTime,
-            'end_time'        => $endTime,
-            'things_to_bring' => !empty($thingsToBring) ? trim($thingsToBring) : null,
-            'attachment_file' => $uploadResult['attachment_file'],
-            'attachment_name' => $uploadResult['attachment_name'],
+            'room_id'          => $roomId,
+            'title'            => $title,
+            'agenda'           => $agenda,
+            'meeting_date'     => $meetingDate,
+            'start_time'       => $startTime,
+            'end_time'         => $endTime,
+            'recurrence_type'  => (string) ($this->request->getPost('recurrence_type') ?? 'none'),
+            'recurrence_until' => (string) ($this->request->getPost('recurrence_until') ?? ''),
+            'things_to_bring'  => !empty($thingsToBring) ? trim($thingsToBring) : null,
+            'attachment_file'  => $uploadResult['attachment_file'],
+            'attachment_name'  => $uploadResult['attachment_name'],
         ];
 
         $result = $this->bookingService->createBooking(
@@ -489,6 +490,10 @@ class DashboardController extends BaseController
     {
         $safeName = basename($filename);
         if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            return;
+        }
+        // Jangan hapus file fisik bila masih dipakai sesi lain dalam rangkaian rapat rutin
+        if ($this->bookingModel->where('attachment_file', $safeName)->countAllResults() > 0) {
             return;
         }
         $fullPath = FCPATH . 'uploads/meeting_attachments/' . $safeName;

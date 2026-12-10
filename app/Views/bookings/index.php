@@ -240,6 +240,12 @@
                         <label for="cancelReason" class="form-label small fw-semibold text-dark"><?= t('cancel_modal_reason_label') ?></label>
                         <textarea class="form-control rounded-3" id="cancelReason" name="reason" rows="2" placeholder="<?= t('cancel_modal_reason_placeholder') ?>" style="font-size: 0.875rem;"></textarea>
                     </div>
+                    <div class="form-check p-2 ps-4 mt-3 bg-warning-subtle bg-opacity-50 border border-warning-subtle rounded-3 d-none" id="cancelSeriesBox">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="cancel_series" value="1" id="cancelSeriesCheck">
+                        <label class="form-check-label small fw-semibold text-dark" for="cancelSeriesCheck">
+                            <i class="ti ti-repeat text-warning me-1"></i><?= t('recurring_cancel_all_upcoming', 'Batalkan juga seluruh jadwal mendatang dalam rangkaian rapat rutin ini') ?>
+                        </label>
+                    </div>
                 </div>
                 <div class="modal-footer border-top bg-light bg-opacity-50 py-3 px-4">
                     <button type="button" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 py-1" data-bs-dismiss="modal"><?= t('btn_close') ?></button>
@@ -475,8 +481,9 @@
                     data: null,
                     render: function(data, type, row) {
                         const agenda = row.agenda ? escapeHtml(row.agenda) : '<em class="text-muted"><?= addslashes(t("meeting_no_agenda")) ?></em>';
+                        const recBadge = getRecurrenceBadgeHtml(row);
                         return `<div>
-                            <div class="fw-semibold text-slate-900">${escapeHtml(row.title)}</div>
+                            <div class="fw-semibold text-slate-900 d-flex align-items-center flex-wrap gap-1"><span>${escapeHtml(row.title)}</span>${recBadge}</div>
                             <div class="text-muted text-truncate small" style="max-width: 250px; font-size: 0.785rem;" title="${escapeHtml(row.agenda || '')}">${agenda}</div>
                             <div class="text-muted small" style="font-size: 0.75rem;"><?= addslashes(t("meeting_host_by")) ?> <strong>${escapeHtml(row.host_name)}</strong> (${escapeHtml(row.host_department || '-')})</div>
                         </div>`;
@@ -564,7 +571,7 @@
                             </button>`);
                         }
                         if (row.can_cancel) {
-                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date)">
+                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" data-recurring="${row.recurrence_group_id ? '1' : '0'}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date, this.dataset.recurring === '1')">
                                 <?= addslashes(t("meeting_btn_cancel")) ?>
                             </button>`);
                         }
@@ -572,6 +579,7 @@
                     }
                 }
             ],
+            order: [],
             pageLength: 10,
             lengthMenu: [
                 [10, 25, 50, 100, -1],
@@ -705,7 +713,7 @@
                 </button>`);
             }
             if (row.can_cancel) {
-                btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date)" style="font-size: 0.775rem;">
+                btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" data-recurring="${row.recurrence_group_id ? '1' : '0'}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date, this.dataset.recurring === '1')" style="font-size: 0.775rem;">
                     <?= addslashes(t('meeting_btn_cancel')) ?>
                 </button>`);
             }
@@ -746,8 +754,8 @@
                             </div>
                         </div>
 
-                        <h6 class="fw-bold text-dark mb-1" style="font-size: 0.925rem; line-height: 1.35;">
-                            ${escapeHtml(row.title)}
+                        <h6 class="fw-bold text-dark mb-1 d-flex align-items-center flex-wrap gap-1" style="font-size: 0.925rem; line-height: 1.35;">
+                            <span>${escapeHtml(row.title)}</span>${getRecurrenceBadgeHtml(row)}
                         </h6>
 
                         ${row.agenda ? `<p class="text-secondary small mb-2" style="font-size: 0.8rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(row.agenda)}</p>` : ''}
@@ -848,11 +856,34 @@
         myBookingsTable.search('').draw();
     }
 
-    function openCancelModal(bookingId, title, date) {
+    const recurrenceRuleLabels = {
+        daily: <?= jt('recurring_badge_daily', 'Rutin Harian') ?>,
+        weekdays: <?= jt('recurring_badge_weekdays', 'Rutin Hari Kerja') ?>,
+        weekly: <?= jt('recurring_badge_weekly', 'Rutin Mingguan') ?>,
+        monthly: <?= jt('recurring_badge_monthly', 'Rutin Bulanan') ?>
+    };
+
+    function getRecurrenceBadgeHtml(row) {
+        if (!row || !row.recurrence_group_id) return '';
+        const label = recurrenceRuleLabels[row.recurrence_rule] || <?= jt('recurring_badge_default', 'Rapat Rutin') ?>;
+        return `<span class="badge bg-info-subtle text-info border border-info-subtle fw-medium" style="font-size:0.65rem;"><i class="ti ti-repeat me-1"></i>${escapeHtml(label)}</span>`;
+    }
+
+    function openCancelModal(bookingId, title, date, isRecurring = false) {
         document.getElementById('cancelBookingId').value = bookingId;
         document.getElementById('cancelMeetingTitle').textContent = title;
         document.getElementById('cancelMeetingDate').textContent = formatDate(date);
         document.getElementById('cancelReason').value = '';
+        const seriesBox = document.getElementById('cancelSeriesBox');
+        const seriesCheck = document.getElementById('cancelSeriesCheck');
+        if (seriesCheck) seriesCheck.checked = false;
+        if (seriesBox) {
+            if (isRecurring) {
+                seriesBox.classList.remove('d-none');
+            } else {
+                seriesBox.classList.add('d-none');
+            }
+        }
         const modal = new bootstrap.Modal(document.getElementById('cancelModal'));
         modal.show();
     }

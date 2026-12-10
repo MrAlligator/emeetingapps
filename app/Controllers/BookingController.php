@@ -61,7 +61,7 @@ class BookingController extends BaseController
         }
 
         $userId   = (int) session('user_id');
-        $meetings = $this->bookingModel->get_user_meetings($userId, 50);
+        $meetings = $this->bookingModel->getUserMeetings($userId, 300);
 
         return $this->formatMeetingsResponse($meetings, can_access_action('print', 'my-bookings'));
     }
@@ -73,7 +73,7 @@ class BookingController extends BaseController
         }
 
         $userId   = (int) session('user_id');
-        $meetings = $this->bookingModel->getAllMeetings($userId, 100);
+        $meetings = $this->bookingModel->getAllMeetings($userId, 500);
         $canPrint = can_access_action('print', 'all-meetings') || can_access_action('print', 'my-bookings');
 
         return $this->formatMeetingsResponse($meetings, $canPrint);
@@ -100,7 +100,8 @@ class BookingController extends BaseController
         }
 
         $canCancelAll = can_access_action('delete', 'all-meetings');
-        $result       = $this->bookingService->cancelBooking($bookingId, $userId, $reason, $canCancelAll);
+        $cancelSeries = $this->request->getPost('cancel_series') === '1';
+        $result       = $this->bookingService->cancelBooking($bookingId, $userId, $reason, $canCancelAll, $cancelSeries);
 
         return $this->response
             ->setStatusCode($result['success'] ? 200 : 400)

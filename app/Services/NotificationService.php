@@ -70,6 +70,66 @@ class NotificationService
     }
 
     /**
+     * Kirim satu notifikasi undangan tergabung untuk rangkaian rapat rutin (tanpa membanjiri inbox)
+     */
+    public function notifyRecurringMeetingInvite(int $firstBookingId, array $participantUserIds, array $seriesData): int
+    {
+        if (empty($participantUserIds)) {
+            return 0;
+        }
+
+        $now   = date('Y-m-d H:i:s');
+        $count = (int) ($seriesData['occurrence_count'] ?? 2);
+        $title = t('notif_recurring_title_prefix', 'Undangan Rapat Rutin:') . ' ' . ($seriesData['title'] ?? t('dash_create_meeting', 'Rapat Baru'));
+        $message = sprintf(
+            t('notif_recurring_body_tpl', 'Anda diundang ke rapat rutin "%s" (%d sesi, %s s/d %s jam %s di %s).'),
+            $seriesData['title'] ?? 'Meeting',
+            $count,
+            $seriesData['first_date'] ?? date('Y-m-d'),
+            $seriesData['last_date'] ?? date('Y-m-d'),
+            substr($seriesData['start_time'] ?? '00:00', 0, 5),
+            $seriesData['room_name'] ?? t('rooms_title', 'Ruang Rapat')
+        );
+
+        $metadata = json_encode([
+            'meeting_title'    => $seriesData['title'] ?? 'Rapat',
+            'room_name'        => $seriesData['room_name'] ?? 'Ruang Rapat',
+            'meeting_date'     => $seriesData['first_date'] ?? date('Y-m-d'),
+            'last_date'        => $seriesData['last_date'] ?? date('Y-m-d'),
+            'occurrence_count' => $count,
+            'recurrence_rule'  => $seriesData['recurrence_rule'] ?? '',
+            'start_time'       => substr($seriesData['start_time'] ?? '00:00', 0, 5),
+            'end_time'         => substr($seriesData['end_time'] ?? '00:00', 0, 5),
+        ], JSON_UNESCAPED_UNICODE);
+
+        $actionUrl = '/dashboard?booking_id=' . $firstBookingId;
+
+        $rows = [];
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'meeting_invite',
+                'title'        => $title,
+                'message'      => $message,
+                'reference_id' => $firstBookingId,
+                'action_url'   => $actionUrl,
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
      * Kirim notifikasi perubahan jadwal / ruangan rapat ke partisipan
      */
     public function notifyMeetingUpdated(int $bookingId, array $participantUserIds, array $bookingData): int
@@ -109,6 +169,56 @@ class NotificationService
                 'message'      => $message,
                 'reference_id' => $bookingId,
                 'action_url'   => $actionUrl,
+                'metadata'     => $metadata,
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->notificationModel->insertBatch($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Kirim notifikasi kepada peserta yang dihapus dari daftar undangan rapat saat jadwal diedit
+     */
+    public function notifyParticipantRemoved(int $bookingId, array $removedUserIds, array $bookingData): int
+    {
+        if (empty($removedUserIds)) {
+            return 0;
+        }
+
+        $now   = date('Y-m-d H:i:s');
+        $title = t('notif_removed_title_prefix', 'Undangan Rapat Dicabut:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat'));
+        $message = sprintf(
+            t('notif_removed_body_tpl', 'Anda tidak lagi terdaftar sebagai peserta pada rapat "%s" tanggal %s.'),
+            $bookingData['title'] ?? 'Meeting',
+            $bookingData['meeting_date'] ?? date('Y-m-d')
+        );
+
+        $metadata = json_encode([
+            'meeting_title' => $bookingData['title'] ?? 'Rapat',
+            'room_name'     => $bookingData['room_name'] ?? 'Ruang Rapat',
+            'meeting_date'  => $bookingData['meeting_date'] ?? date('Y-m-d'),
+            'start_time'    => substr($bookingData['start_time'] ?? '00:00', 0, 5),
+            'end_time'      => substr($bookingData['end_time'] ?? '00:00', 0, 5),
+        ], JSON_UNESCAPED_UNICODE);
+
+        $rows = [];
+        $uniqueUserIds = array_unique(array_filter(array_map('intval', $removedUserIds)));
+        foreach ($uniqueUserIds as $uid) {
+            $rows[] = [
+                'user_id'      => $uid,
+                'type'         => 'meeting_cancelled',
+                'title'        => $title,
+                'message'      => $message,
+                'reference_id' => $bookingId,
+                'action_url'   => '/dashboard',
                 'metadata'     => $metadata,
                 'is_read'      => false,
                 'created_at'   => $now,
