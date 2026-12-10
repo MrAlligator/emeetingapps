@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8" />
-    <title>Signin - InApp Inventory Dashboard</title>
+    <title><?= t('system_title') ?><?= app_setting('company_name') ? ' - ' . html_escape(app_setting('company_name')) : '' ?></title>
     <link href="<?= company_asset_url('company_icon', 'assets/images/default-icon.svg') ?>" rel="icon">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="<?= base_url('assets/site.webmanifest') ?>">
