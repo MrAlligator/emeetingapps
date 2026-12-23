@@ -15,6 +15,7 @@
         days_ago: 'hari lalu',
         invitation: 'Undangan',
         updated: 'Jadwal Diubah',
+        reminder: 'Pengingat',
         tasks: 'Tugas',
         notes: 'Notulensi',
         cancelled: 'Dibatalkan',
@@ -65,6 +66,13 @@
                     iconBg: 'bg-info-subtle text-info',
                     badgeText: i18n.updated || 'Jadwal Diubah',
                     badgeClass: 'bg-info-subtle text-info border border-info-subtle'
+                };
+            case 'meeting_reminder':
+                return {
+                    icon: 'ti-bell-ringing',
+                    iconBg: 'bg-warning-subtle text-warning',
+                    badgeText: i18n.reminder || 'Pengingat',
+                    badgeClass: 'bg-warning-subtle text-warning border border-warning-subtle'
                 };
             case 'task_assigned':
                 return {

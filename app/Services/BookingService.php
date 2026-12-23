@@ -201,7 +201,7 @@ class BookingService
         $attachName   = !empty($data['attachment_name']) ? $data['attachment_name'] : null;
 
         foreach ($dates as $idx => $d) {
-            $code = 'BK-' . date('Ymd', strtotime($d)) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+            $code = 'BK-' . date('Ymd', strtotime($d)) . '-' . strtoupper(bin2hex(random_bytes(4)));
             if ($idx === 0) {
                 $firstCode = $code;
             }
@@ -261,7 +261,7 @@ class BookingService
             }
             return [
                 'success' => false,
-                'message' => t('failed_connection'),
+                'message' => $result['message'] ?? t('failed_connection'),
             ];
         }
 
@@ -631,19 +631,8 @@ class BookingService
             return ['success' => false, 'message' => t('booking_not_found')];
         }
 
-        // Cek izin: Host, peserta rapat, atau Admin
-        $isHost = ((int)$booking['user_id'] === $userId);
-        $isPart = false;
-        if (!empty($booking['participants'])) {
-            foreach ($booking['participants'] as $p) {
-                if ((int)$p['user_id'] === $userId) {
-                    $isPart = true;
-                    break;
-                }
-            }
-        }
-
-        if (!$isHost && !$isPart && !$isAdmin) {
+        // Cek izin: hanya Host atau Admin, karena submit juga menutup rapat dan melepas ruangan
+        if ((int)$booking['user_id'] !== $userId && !$isAdmin) {
             return [
                 'success' => false,
                 'message' => t('only_host_can_minutes'),
@@ -710,6 +699,61 @@ class BookingService
         }
 
         return ['success' => false, 'message' => t('failed_save_notulen')];
+    }
+
+    /**
+     * Apakah pengguna boleh melihat isi privat rapat (notulensi, lampiran, peserta, tugas):
+     * host, peserta, atau role dengan akses all-meetings
+     */
+    public function canViewPrivateDetails(array $booking, int $userId, $role = null): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+
+        if ((int) ($booking['user_id'] ?? 0) === $userId) {
+            return true;
+        }
+
+        if (in_array($userId, array_map('intval', array_column($booking['participants'] ?? [], 'user_id')), true)) {
+            return true;
+        }
+
+        return can_access_action('read', 'all-meetings', $role) || can_access_action('update', 'all-meetings', $role);
+    }
+
+    /**
+     * Sisakan hanya info jadwal umum untuk pengguna di luar rapat
+     */
+    public function redactPrivateDetails(array $booking): array
+    {
+        $public = [
+            'id', 'booking_code', 'room_id', 'user_id', 'title', 'agenda', 'meeting_date', 'start_time', 'end_time',
+            'status', 'recurrence_group_id', 'recurrence_rule', 'room_name', 'room_code', 'room_floor', 'capacity',
+            'color_code', 'branch_id', 'branch_name', 'branch_city', 'host_name', 'host_department', 'host_position',
+        ];
+
+        return array_intersect_key($booking, array_flip($public)) + ['participants' => [], 'tasks' => []];
+    }
+
+    /**
+     * Lokasi fisik lampiran: folder privat, atau folder publik lama untuk file sebelum pemindahan
+     */
+    public function attachmentPath(?string $filename): ?string
+    {
+        $safeName = basename((string) $filename);
+        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            return null;
+        }
+
+        foreach ([WRITEPATH, FCPATH] as $base) {
+            $path = $base . 'uploads/meeting_attachments/' . $safeName;
+            if (is_file($path)) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -858,6 +902,16 @@ class BookingService
      */
     private function validateBookingTimeWindow(string $meetingDate, string $startTime, string $endTime, ?array $existingBooking = null, bool $isRecurringSeries = false): ?string
     {
+        // Format wajib baku: nama kunci ruangan dibentuk dari tanggal, format lain akan lolos dari kunci yang sama
+        $dateObj = \DateTimeImmutable::createFromFormat('!Y-m-d', $meetingDate);
+        if (
+            !$dateObj || $dateObj->format('Y-m-d') !== $meetingDate
+            || !preg_match('/^([01]\d|2[0-3]):[0-5]\d:00$/', $startTime)
+            || !preg_match('/^([01]\d|2[0-3]):[0-5]\d:00$/', $endTime)
+        ) {
+            return t('invalid_time');
+        }
+
         if ($endTime <= $startTime) {
             return t('booking_alert_time');
         }

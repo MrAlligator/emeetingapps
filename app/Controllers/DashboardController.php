@@ -53,16 +53,41 @@ class DashboardController extends BaseController
         $today = date('Y-m-d');
         $now_time = date('H:i:s');
         $user_id = (int) ($this->currentUser['id'] ?? session('user_id'));
-        $count_my_today_meetings = $this->bookingModel->countUserActiveTodayMeetings($user_id, $today, $now_time);
+
+        // Opsional Auto-Close rapat lewat tenggat (dijalankan maks. 1x per 5 menit bila diaktifkan Superadmin)
+        $autoCloseHours = max(0, (int) app_setting('booking_auto_close_hours', '0'));
+        if ($autoCloseHours > 0 && cache('last_auto_close_sweep') === null) {
+            try {
+                $this->bookingModel->autoCloseOverdueBookings($autoCloseHours);
+                cache()->save('last_auto_close_sweep', time(), 300);
+            } catch (\Throwable $e) {
+                log_message('error', 'Auto-close overdue bookings failed: ' . $e->getMessage());
+            }
+        }
+
+        $count_my_today_meetings   = $this->bookingModel->countUserActiveTodayMeetings($user_id, $today, $now_time);
+        $canCloseOwnMeetings       = can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard') || can_access_action('update', 'all-meetings');
+        $unclosed_creator_meetings = $canCloseOwnMeetings
+            ? $this->bookingModel->getCreatorUnclosedMeetings($user_id, 10, $today, $now_time)
+            : [];
+
+        if (!empty($unclosed_creator_meetings)) {
+            try {
+                (new \App\Services\NotificationService())->notifyUnclosedMeetingsReminder($user_id, $unclosed_creator_meetings);
+            } catch (\Throwable $e) {
+                log_message('error', 'Unclosed meeting reminder failed: ' . $e->getMessage());
+            }
+        }
 
         $data = [
-            'branches'                => $branches,
-            'selected_branch_id'      => $branch_filter,
-            'all_rooms'               => $all_rooms,
-            'departments'             => $departments,
-            'users'                   => $users,
-            'current_user'            => $currentUser,
-            'count_my_today_meetings' => $count_my_today_meetings,
+            'branches'                  => $branches,
+            'selected_branch_id'        => $branch_filter,
+            'all_rooms'                 => $all_rooms,
+            'departments'               => $departments,
+            'users'                     => $users,
+            'current_user'              => $currentUser,
+            'count_my_today_meetings'   => $count_my_today_meetings,
+            'unclosed_creator_meetings' => $unclosed_creator_meetings,
         ];
         $data = array_merge($data, $dashboardStatus);
 
@@ -469,7 +494,7 @@ class DashboardController extends BaseController
             ];
         }
 
-        $uploadPath = FCPATH . 'uploads/meeting_attachments/';
+        $uploadPath = WRITEPATH . 'uploads/meeting_attachments/';
         if (!is_dir($uploadPath)) {
             mkdir($uploadPath, 0755, true);
         }
@@ -496,8 +521,8 @@ class DashboardController extends BaseController
         if ($this->bookingModel->where('attachment_file', $safeName)->countAllResults() > 0) {
             return;
         }
-        $fullPath = FCPATH . 'uploads/meeting_attachments/' . $safeName;
-        if (is_file($fullPath)) {
+        $fullPath = $this->bookingService->attachmentPath($safeName);
+        if ($fullPath !== null) {
             @unlink($fullPath);
         }
     }
@@ -522,6 +547,12 @@ class DashboardController extends BaseController
         $isEditableNow = ($booking['status'] === 'confirmed')
             && (($booking['meeting_date'] . ' ' . $booking['end_time']) > date('Y-m-d H:i:s'));
 
+        $canViewPrivate = $this->bookingService->canViewPrivateDetails($booking, $currentUserId);
+        if (!$canViewPrivate) {
+            $booking = $this->bookingService->redactPrivateDetails($booking);
+        }
+
+        $booking['can_view_private'] = $canViewPrivate;
         $booking['can_edit'] = $isEditableNow && (($isHost && $canUpdateOwn) || $canUpdateAll);
 
         return $this->response->setJSON([

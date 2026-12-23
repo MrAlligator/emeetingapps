@@ -60,10 +60,7 @@ class BookingController extends BaseController
             return $this->show403(t('error_403_note'));
         }
 
-        $userId   = (int) session('user_id');
-        $meetings = $this->bookingModel->getUserMeetings($userId, 300);
-
-        return $this->formatMeetingsResponse($meetings, can_access_action('print', 'my-bookings'));
+        return $this->formatMeetingsResponse(false, can_access_action('print', 'my-bookings'));
     }
 
     public function get_all_data(): ResponseInterface
@@ -72,11 +69,9 @@ class BookingController extends BaseController
             return $this->show403(t('error_403_note'));
         }
 
-        $userId   = (int) session('user_id');
-        $meetings = $this->bookingModel->getAllMeetings($userId, 500);
         $canPrint = can_access_action('print', 'all-meetings') || can_access_action('print', 'my-bookings');
 
-        return $this->formatMeetingsResponse($meetings, $canPrint);
+        return $this->formatMeetingsResponse(true, $canPrint);
     }
 
     /**
@@ -108,9 +103,32 @@ class BookingController extends BaseController
             ->setJSON($result);
     }
 
+    /**
+     * Unduh lampiran rapat (hanya host, peserta, atau pemegang akses all-meetings)
+     */
+    public function attachment(int $id): ResponseInterface
+    {
+        $booking = $this->bookingModel->getBookingById($id);
+        if (!$booking || !$this->bookingService->canViewPrivateDetails($booking, (int) session('user_id'))) {
+            return $this->show403(t('error_403_note'));
+        }
+
+        $path = $this->bookingService->attachmentPath($booking['attachment_file'] ?? null);
+        if ($path === null) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        return $this->response->download($path, null)->setFileName($booking['attachment_name'] ?: basename($path));
+    }
+
     public function printSlip(int $id): ResponseInterface|string
     {
         if (!can_access_action('print', 'my-bookings') && !can_access_action('print', 'all-meetings')) {
+            return $this->show403(t('error_403_note'));
+        }
+
+        $booking = $this->bookingModel->getBookingById($id);
+        if ($booking && !$this->bookingService->canViewPrivateDetails($booking, (int) session('user_id'))) {
             return $this->show403(t('error_403_note'));
         }
 
@@ -124,22 +142,32 @@ class BookingController extends BaseController
         ]));
     }
 
-    private function formatMeetingsResponse(array $meetings, bool $canPrint): ResponseInterface
+    private function formatMeetingsResponse(bool $allMeetings, bool $canPrint): ResponseInterface
     {
+        $text = function (string $key): string {
+            $value = $this->request->getGet($key);
+
+            return is_string($value) ? $value : '';
+        };
+        $search = $this->request->getGet('search');
+        $order  = $this->request->getGet('order');
+        $page   = $this->bookingModel->getMeetingsPage((int) session('user_id'), $allMeetings, [
+            'timing'    => $text('timing') ?: 'all',
+            'role'      => $text('role') ?: 'all',
+            'room'      => $text('room') ?: 'all',
+            'search'    => is_array($search) && is_string($search['value'] ?? null) ? $search['value'] : '',
+            'order_col' => is_array($order) && is_numeric($order[0]['column'] ?? null) ? (int) $order[0]['column'] : -1,
+            'order_dir' => is_array($order) && is_string($order[0]['dir'] ?? null) ? $order[0]['dir'] : 'asc',
+            'start'     => (int) $text('start'),
+            'length'    => (int) ($text('length') ?: 10),
+        ]);
+        $meetings = $page['rows'];
+
         $canUpdateOwn = can_access_action('update', 'my-bookings');
         $canCancelOwn = can_access_action('delete', 'my-bookings');
         $canUpdateAll = can_access_action('update', 'all-meetings');
         $canCancelAll = can_access_action('delete', 'all-meetings');
         $now          = date('Y-m-d H:i:s');
-
-        $counts = [
-            'all'             => count($meetings),
-            'upcoming'        => 0,
-            'completed'       => 0,
-            'pending_minutes' => 0,
-            'cancelled'       => 0,
-        ];
-        $rooms = [];
 
         foreach ($meetings as &$m) {
             $meetingEnd   = $m['meeting_date'] . ' ' . $m['end_time'];
@@ -150,54 +178,47 @@ class BookingController extends BaseController
 
             if ($m['status'] === 'cancelled') {
                 $m['timing_state']          = 'cancelled';
-                $counts['cancelled']++;
                 $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;
             } elseif ($m['status'] === 'completed') {
                 $m['timing_state']          = 'completed';
-                $counts['completed']++;
                 $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;
             } elseif ($meetingEnd < $now) {
                 $m['timing_state']          = 'pending_minutes';
-                $counts['pending_minutes']++;
                 $m['can_edit']              = false;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = $canEdit;
             } elseif ($meetingStart <= $now && $meetingEnd >= $now) {
                 $m['timing_state']          = 'ongoing';
-                $counts['upcoming']++;
                 $m['can_edit']              = $canEdit;
                 $m['can_cancel']            = false;
                 $m['can_finish']            = $canEdit;
                 $m['can_submit_notulensi']  = $canEdit;
             } else {
                 $m['timing_state']          = 'upcoming';
-                $counts['upcoming']++;
                 $m['can_edit']              = $canEdit;
                 $m['can_cancel']            = $canCancel;
                 $m['can_finish']            = false;
                 $m['can_submit_notulensi']  = false;
             }
-
-            if (!empty($m['room_name']) && !in_array($m['room_name'], $rooms, true)) {
-                $rooms[] = $m['room_name'];
-            }
         }
         unset($m);
-        sort($rooms);
 
         return $this->response->setJSON([
-            'status'    => 'success',
-            'counts'    => $counts,
-            'rooms'     => $rooms,
-            'can_print' => $canPrint,
-            'data'      => $meetings,
+            'status'          => 'success',
+            'draw'            => (int) $text('draw'),
+            'recordsTotal'    => $page['counts']['all'],
+            'recordsFiltered' => $page['filtered'],
+            'counts'          => $page['counts'],
+            'rooms'           => $page['rooms'],
+            'can_print'       => $canPrint,
+            'data'            => $meetings,
         ]);
     }
 }

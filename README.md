@@ -52,9 +52,10 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
    ```
 
 2. **Initialize the SQL Server database**
-   Execute the two SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
+   Execute the three SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
    - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 827 EN/ID translations, sample branch/room data, and demo accounts.
+   - `03_indexes.sql`: adds lookup indexes (safe to re-run on an existing database).
 
 3. **Configure environment variables**
    ```bash

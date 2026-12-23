@@ -217,6 +217,9 @@ class UserController extends BaseController
         $savedId = $this->userModel->saveUser($data, $id ? (int) $id : null);
 
         if ($savedId) {
+            if (isset($data['password_hash']) && (int) $savedId === $currentUserId) {
+                session()->set('password_fp', $this->userModel->passwordFingerprint($currentUserId));
+            }
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 'success',
                 'message' => $id ? t('alert_user_4') : t('alert_user_3'),
@@ -313,6 +316,9 @@ class UserController extends BaseController
 
         $res = $this->userModel->resetPassword($id, $newPassword);
         if ($res) {
+            if ($id === (int) session('user_id')) {
+                session()->set('password_fp', $this->userModel->passwordFingerprint($id));
+            }
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 'success',
                 'message' => t('password_reset_succes'),

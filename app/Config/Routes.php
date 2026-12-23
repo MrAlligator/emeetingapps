@@ -58,6 +58,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     // Endpoint Booking User
     $routes->get('my-bookings', 'BookingController::index');
     $routes->get('my-bookings/get_data', 'BookingController::get_data');
+    $routes->get('my-bookings/attachment/(:num)', 'BookingController::attachment/$1');
     $routes->get('my-bookings/print/(:num)', 'BookingController::printSlip/$1');
     $routes->post('my-bookings/cancel', 'BookingController::cancel');
     $routes->post('my-bookings/submit-notulensi', 'DashboardController::submitNotulensi');
@@ -136,6 +137,7 @@ $routes->group('api/v1', static function ($routes) {
         $routes->get('meetings/today', 'Api\V1\MeetingApiController::today');
         $routes->get('meetings/my-bookings', 'Api\V1\MeetingApiController::myBookings');
         $routes->get('meetings/detail/(:num)', 'Api\V1\MeetingApiController::detail/$1');
+        $routes->get('meetings/attachment/(:num)', 'Api\V1\MeetingApiController::attachment/$1');
         $routes->post('meetings/check-slot', 'Api\V1\MeetingApiController::checkSlot');
         $routes->post('meetings/book', 'Api\V1\MeetingApiController::book');
         $routes->post('meetings/finish-early', 'Api\V1\MeetingApiController::finishEarly');

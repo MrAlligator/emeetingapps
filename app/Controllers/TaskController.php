@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Controllers\BaseController;
 use App\Models\BookingModel;
 use App\Models\TaskModel;
+use App\Services\BookingService;
 use App\Services\NotificationService;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -113,6 +114,26 @@ class TaskController extends BaseController
                 'status'  => 'error',
                 'message' => t('task_no_meeting_access', 'Anda tidak memiliki akses pada rapat ini.'),
             ]);
+        }
+
+        $dueObj = \DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate);
+        if ($dueDate !== '' && (!$dueObj || $dueObj->format('Y-m-d') !== $dueDate)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status'  => 'error',
+                'message' => t('task_invalid_due_date', 'Tanggal tenggat tidak valid.'),
+            ]);
+        }
+
+        $assignee = (new \App\Models\UserModel())->getUserDetailById($assignedTo);
+        if (!$assignee || empty($assignee['is_active'])) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status'  => 'error',
+                'message' => t('user_not_found', 'Pengguna tidak ditemukan.'),
+            ]);
+        }
+
+        if (mb_strlen($title) > 255) {
+            $title = mb_substr($title, 0, 255);
         }
 
         $insertData = [
@@ -278,6 +299,13 @@ class TaskController extends BaseController
         }
 
         $userId    = (int) (session('user_id') ?? 0);
+        if (!(new BookingService())->canViewPrivateDetails($booking, $userId)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status'  => 'error',
+                'message' => t('task_no_meeting_access', 'Anda tidak memiliki akses pada rapat ini.'),
+            ]);
+        }
+
         $isAdmin   = can_access_action('update', 'all-meetings');
         $isHost    = ((int) $booking['user_id'] === $userId);
         $canManage = $isAdmin || $isHost;

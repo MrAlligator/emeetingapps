@@ -85,6 +85,10 @@ class ApiAuthFilter implements FilterInterface
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
+        if ($response instanceof \CodeIgniter\HTTP\DownloadResponse) {
+            return;
+        }
+
         // Pastikan header respon selalu application/json
         $response->setHeader('Content-Type', 'application/json');
     }

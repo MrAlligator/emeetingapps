@@ -1,3 +1,9 @@
+# Meeting attachments are served by the app after an access check, never directly
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^meeting_attachments(/|$) - [F,L]
+</IfModule>
+
 # Disable script and active HTML execution in uploads directory
 <FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|inc|cgi|pl|py|sh|exe|bat|cmd|html|htm|xhtml|shtml|js|mjs)$">
     Require all denied

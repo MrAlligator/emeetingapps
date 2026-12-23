@@ -62,7 +62,10 @@ class BookingModel extends Model
     public function getCalendarEvents(string $startDate, string $endDate, ?int $roomId = null, ?int $branchId = null): array
     {
         $builder = $this->select('
-                bookings.*, 
+                bookings.id, bookings.booking_code, bookings.room_id, bookings.user_id,
+                bookings.title, bookings.agenda, bookings.meeting_date,
+                bookings.start_time, bookings.end_time, bookings.status,
+                bookings.recurrence_group_id, bookings.recurrence_rule,
                 rooms.name AS room_name, 
                 rooms.code AS room_code, 
                 rooms.color_code AS room_color, 
@@ -100,6 +103,72 @@ class BookingModel extends Model
             ->where('bookings.end_time >', $nowTime)
             ->where("(bookings.user_id = {$uid} OR EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$uid}))", null, false)
             ->countAllResults();
+    }
+
+    /**
+     * Ambil daftar rapat milik creator yang jam selesainya sudah lewat namun belum ditutup (status masih confirmed)
+     */
+    public function getCreatorUnclosedMeetings(int $userId, int $limit = 10, ?string $today = null, ?string $nowTime = null): array
+    {
+        $today   = $today ?? date('Y-m-d');
+        $nowTime = $nowTime ?? date('H:i:s');
+
+        return $this->select('bookings.id, bookings.booking_code, bookings.title, bookings.meeting_date, bookings.start_time, bookings.end_time, r.name AS room_name')
+            ->join('rooms r', 'r.id = bookings.room_id', 'left')
+            ->where('bookings.user_id', $userId)
+            ->where('bookings.status', 'confirmed')
+            ->groupStart()
+                ->where('bookings.meeting_date <', $today)
+                ->orGroupStart()
+                    ->where('bookings.meeting_date', $today)
+                    ->where('bookings.end_time <', $nowTime)
+                ->groupEnd()
+            ->groupEnd()
+            ->orderBy('bookings.meeting_date', 'DESC')
+            ->orderBy('bookings.end_time', 'DESC')
+            ->findAll($limit);
+    }
+
+    /**
+     * Tutup otomatis rapat berstatus confirmed yang sudah melewati batas jam auto-close (opsional via system_settings)
+     */
+    public function autoCloseOverdueBookings(int $autoCloseHours, ?int $nowTimestamp = null): int
+    {
+        if ($autoCloseHours <= 0) {
+            return 0;
+        }
+
+        $nowTs      = $nowTimestamp ?? time();
+        $cutoffTs   = $nowTs - ($autoCloseHours * 3600);
+        $cutoffDate = date('Y-m-d', $cutoffTs);
+        $cutoffTime = date('H:i:s', $cutoffTs);
+        $nowStr     = date('Y-m-d H:i:s', $nowTs);
+
+        $rows = $this->select('id')
+            ->where('status', 'confirmed')
+            ->groupStart()
+                ->where('meeting_date <', $cutoffDate)
+                ->orGroupStart()
+                    ->where('meeting_date', $cutoffDate)
+                    ->where('end_time <=', $cutoffTime)
+                ->groupEnd()
+            ->groupEnd()
+            ->findAll();
+
+        if (empty($rows)) {
+            return 0;
+        }
+
+        $ids = array_map('intval', array_column($rows, 'id'));
+        $db  = \Config\Database::connect();
+        $db->table($this->table)
+            ->whereIn('id', $ids)
+            ->update([
+                'status'     => 'completed',
+                'updated_at' => $nowStr,
+            ]);
+
+        return count($ids);
     }
 
     /**
@@ -141,31 +210,108 @@ class BookingModel extends Model
     }
 
     /**
-     * Get all meetings across all users, prioritizing today, pending minutes, and nearest upcoming sessions
+     * Ambil rapat milik/diikuti pengguna pada satu tanggal (tidak termasuk yang dibatalkan)
      */
-    public function getAllMeetings(?int $currentUserId = null, int $limit = 500): array
+    public function getUserMeetingsByDate(string $date, int $userId): array
     {
-        $uid   = (int) ($currentUserId ?? session('user_id'));
-        $today = date('Y-m-d');
-        $caseRole = "(CASE 
-            WHEN bookings.user_id = {$uid} THEN 'host' 
-            WHEN EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$uid}) THEN 'participant' 
-            ELSE 'other' 
-        END) AS user_role";
-        $priorityOrder = "
-            CASE
-                WHEN bookings.status = 'confirmed' AND bookings.meeting_date = '{$today}' THEN 0
-                WHEN bookings.status = 'confirmed' AND bookings.meeting_date < '{$today}' AND (bookings.notulensi IS NULL OR DATALENGTH(bookings.notulensi) = 0) THEN 1
-                WHEN bookings.status = 'confirmed' AND bookings.meeting_date > '{$today}' THEN 2
-                ELSE 3
-            END ASC,
-            CASE WHEN bookings.status = 'confirmed' AND bookings.meeting_date >= '{$today}' THEN DATEDIFF(day, '{$today}', bookings.meeting_date) ELSE 999999 END ASC,
-            bookings.meeting_date DESC,
-            bookings.start_time ASC
-        ";
+        return $this->select("
+                bookings.id, bookings.booking_code, bookings.title, bookings.agenda, bookings.meeting_date,
+                bookings.start_time, bookings.end_time, bookings.status,
+                r.name AS room_name, r.floor, r.color_code, r.branch_id,
+                br.name AS branch_name, u.id AS host_id, u.full_name AS host_name,
+                (CASE WHEN bookings.user_id = {$userId} THEN 'host' ELSE 'participant' END) AS user_role", false)
+            ->join('rooms r', 'r.id = bookings.room_id', 'inner')
+            ->join('branches br', 'br.id = r.branch_id', 'left')
+            ->join('users u', 'u.id = bookings.user_id', 'inner')
+            ->where('bookings.meeting_date', $date)
+            ->where('bookings.status !=', 'cancelled')
+            ->where("(bookings.user_id = {$userId} OR EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$userId}))", null, false)
+            ->orderBy('bookings.start_time', 'ASC')
+            ->findAll();
+    }
 
-        return $this->select('
-                bookings.id, bookings.booking_code, bookings.title, bookings.agenda, bookings.meeting_date, 
+    /**
+     * Daftar rapat per halaman untuk DataTables server-side (milik pengguna atau seluruh rapat),
+     * beserta hitungan status dan daftar ruangan dari seluruh data, bukan hanya halaman aktif
+     *
+     * @param array{timing?:string, role?:string, room?:string, search?:string, order_col?:int, order_dir?:string, start?:int, length?:int} $filters
+     *
+     * @return array{rows:array, filtered:int, counts:array<string,int>, rooms:string[]}
+     */
+    public function getMeetingsPage(int $userId, bool $allMeetings, array $filters): array
+    {
+        $today = date('Y-m-d');
+        $now   = date('H:i:s');
+        $isPart = "EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = bookings.id AND bp.user_id = {$userId})";
+        $past  = "(bookings.meeting_date < '{$today}' OR (bookings.meeting_date = '{$today}' AND bookings.end_time < '{$now}'))";
+        $open  = "bookings.status NOT IN ('cancelled', 'completed')";
+
+        $timingSql = [
+            'cancelled'       => "bookings.status = 'cancelled'",
+            'completed'       => "bookings.status = 'completed'",
+            'pending_minutes' => "{$open} AND {$past}",
+            'upcoming'        => "{$open} AND NOT {$past}",
+        ];
+
+        $base = function () use ($userId, $allMeetings, $isPart) {
+            $builder = $this->db->table('bookings')
+                ->join('rooms r', 'r.id = bookings.room_id', 'inner')
+                ->join('branches br', 'br.id = r.branch_id', 'left')
+                ->join('users u', 'u.id = bookings.user_id', 'inner');
+            if (! $allMeetings) {
+                $builder->where("(bookings.user_id = {$userId} OR {$isPart})", null, false);
+            }
+
+            return $builder;
+        };
+
+        $sums = ['COUNT(*) AS total'];
+        foreach ($timingSql as $key => $sql) {
+            $sums[] = "SUM(CASE WHEN {$sql} THEN 1 ELSE 0 END) AS {$key}";
+        }
+        $countRow = $base()->select(implode(', ', $sums), false)->get()->getRowArray() ?? [];
+        $counts   = ['all' => (int) ($countRow['total'] ?? 0)];
+        foreach (array_keys($timingSql) as $key) {
+            $counts[$key] = (int) ($countRow[$key] ?? 0);
+        }
+
+        $rooms = array_column($base()->select('r.name')->distinct()->orderBy('r.name', 'ASC')->get()->getResultArray(), 'name');
+
+        $applyFilters = static function ($builder) use ($filters, $timingSql, $userId, $isPart) {
+            $timing = $filters['timing'] ?? 'all';
+            if (isset($timingSql[$timing])) {
+                $builder->where("({$timingSql[$timing]})", null, false);
+            }
+
+            $role = $filters['role'] ?? 'all';
+            if ($role === 'host') {
+                $builder->where('bookings.user_id', $userId);
+            } elseif ($role === 'participant') {
+                $builder->where("(bookings.user_id <> {$userId} AND {$isPart})", null, false);
+            }
+
+            $room = $filters['room'] ?? 'all';
+            if ($room !== '' && $room !== 'all') {
+                $builder->where('r.name', $room);
+            }
+
+            $search = trim($filters['search'] ?? '');
+            if ($search !== '') {
+                $builder->groupStart();
+                foreach (['bookings.booking_code', 'bookings.title', 'bookings.agenda', 'r.name', 'br.name', 'u.full_name', 'u.department'] as $column) {
+                    $builder->orLike($column, $search);
+                }
+                $builder->groupEnd();
+            }
+
+            return $builder;
+        };
+
+        $filtered = $applyFilters($base())->countAllResults();
+
+        $roleSql = "(CASE WHEN bookings.user_id = {$userId} THEN 'host' WHEN {$isPart} THEN 'participant' ELSE 'other' END)";
+        $query   = $applyFilters($base())->select("
+                bookings.id, bookings.booking_code, bookings.title, bookings.agenda, bookings.meeting_date,
                 bookings.start_time, bookings.end_time, bookings.status, bookings.cancelled_at, bookings.cancel_reason,
                 bookings.notulensi, bookings.notulensi_submitted_at,
                 bookings.things_to_bring, bookings.attachment_file, bookings.attachment_name,
@@ -173,17 +319,44 @@ class BookingModel extends Model
                 r.name AS room_name, r.floor, r.color_code, r.branch_id,
                 br.name AS branch_name, br.city AS branch_city,
                 u.id AS host_id, u.full_name AS host_name, u.department AS host_department,
-                ' . $caseRole, false)
-            ->join('rooms r', 'r.id = bookings.room_id', 'inner')
-            ->join('branches br', 'br.id = r.branch_id', 'left')
-            ->join('users u', 'u.id = bookings.user_id', 'inner')
-            ->orderBy($priorityOrder, '', false)
-            ->findAll($limit);
-    }
+                {$roleSql} AS user_role", false);
 
-    public function get_all_meetings(?int $currentUserId = null, int $limit = 500): array
-    {
-        return $this->getAllMeetings($currentUserId, $limit);
+        $sortable = [
+            0 => 'bookings.meeting_date',
+            1 => 'bookings.start_time',
+            2 => 'r.name',
+            3 => 'bookings.title',
+            4 => $roleSql,
+            5 => 'bookings.status',
+        ];
+        $orderCol = $filters['order_col'] ?? -1;
+        if (isset($sortable[$orderCol])) {
+            $dir = strtolower($filters['order_dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
+            $query->orderBy("{$sortable[$orderCol]} {$dir}", '', false);
+        } else {
+            // Bawaan: hari ini, lalu yang menunggu notulensi, lalu mendatang terdekat, lalu riwayat
+            $query->orderBy("
+                CASE
+                    WHEN bookings.status = 'confirmed' AND bookings.meeting_date = '{$today}' THEN 0
+                    WHEN bookings.status = 'confirmed' AND bookings.meeting_date < '{$today}' THEN 1
+                    WHEN bookings.status = 'confirmed' THEN 2
+                    ELSE 3
+                END ASC,
+                CASE WHEN bookings.status = 'confirmed' AND bookings.meeting_date >= '{$today}' THEN DATEDIFF(day, '{$today}', bookings.meeting_date) ELSE 999999 END ASC", '', false);
+            $query->orderBy('bookings.meeting_date DESC, bookings.start_time ASC', '', false);
+        }
+        // Penentu urutan unik agar baris tidak dobel/hilang antar halaman
+        $query->orderBy('bookings.id DESC', '', false);
+
+        $length = max(1, min(1000, (int) ($filters['length'] ?? 10)));
+        $start  = max(0, (int) ($filters['start'] ?? 0));
+
+        return [
+            'rows'     => $query->limit($length, $start)->get()->getResultArray(),
+            'filtered' => $filtered,
+            'counts'   => $counts,
+            'rooms'    => $rooms,
+        ];
     }
 
     public function get_user_meetings(int $userId, int $limit = 300): array
@@ -209,7 +382,7 @@ class BookingModel extends Model
             return [];
         }
 
-        $builder = $this->select('bookings.*, u.full_name AS host_name')
+        $builder = $this->select('bookings.id, bookings.title, bookings.meeting_date, bookings.start_time, bookings.end_time, u.full_name AS host_name')
             ->join('users u', 'u.id = bookings.user_id', 'left')
             ->where('bookings.room_id', $roomId)
             ->whereIn('bookings.meeting_date', $cleanDates)
@@ -272,6 +445,27 @@ class BookingModel extends Model
     }
 
     /**
+     * Ambil kunci aplikasi SQL Server untuk seluruh resource. sp_getapplock tidak melempar error saat
+     * timeout/deadlock (mengembalikan nilai negatif), sehingga return code wajib diperiksa.
+     */
+    private function acquireRoomLocks(\CodeIgniter\Database\BaseConnection $db, array $resources): bool
+    {
+        foreach ($resources as $res) {
+            $query = $db->query(
+                "DECLARE @lock_result INT; EXEC @lock_result = sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000; SELECT @lock_result AS lock_result;",
+                [$res]
+            );
+            $row = is_object($query) ? $query->getRowArray() : null;
+            if (!isset($row['lock_result']) || (int) $row['lock_result'] < 0) {
+                log_message('error', 'sp_getapplock gagal untuk ' . $res . ' (kode: ' . ($row['lock_result'] ?? 'tidak ada') . ')');
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Simpan satu pemesanan rapat baru beserta peserta (dengan transaksi)
      */
     public function createBooking(array $payload, array $participantIds = []): array
@@ -298,8 +492,9 @@ class BookingModel extends Model
         $lockResources = array_values(array_unique($lockResources));
         sort($lockResources);
 
-        foreach ($lockResources as $res) {
-            $db->query("EXEC sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", [$res]);
+        if (!$this->acquireRoomLocks($db, $lockResources)) {
+            $db->transRollback();
+            return ['success' => false, 'message' => t('booking_lock_busy', 'Jadwal ruangan sedang diproses pengguna lain. Silakan coba lagi.')];
         }
 
         // Optimasi batch: bila semua sesi berada di ruangan & jam yang sama, cukup 1 query WHERE IN
@@ -389,8 +584,9 @@ class BookingModel extends Model
         $lockResources = array_values(array_unique($lockResources));
         sort($lockResources);
 
-        foreach ($lockResources as $res) {
-            $db->query("EXEC sp_getapplock @Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", [$res]);
+        if (!$this->acquireRoomLocks($db, $lockResources)) {
+            $db->transRollback();
+            return ['success' => false, 'message' => t('booking_lock_busy', 'Jadwal ruangan sedang diproses pengguna lain. Silakan coba lagi.')];
         }
 
         $conflicts = $this->findConflicts(

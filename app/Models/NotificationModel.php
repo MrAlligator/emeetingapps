@@ -96,6 +96,12 @@ class NotificationModel extends Model
         } elseif (!isset($row['metadata']) || !is_array($row['metadata'])) {
             $row['metadata'] = [];
         }
+
+        $text = \App\Services\NotificationText::build((string) ($row['type'] ?? ''), $row['metadata']);
+        if ($text !== null) {
+            $row = array_merge($row, $text);
+        }
+
         return $row;
     }
 }

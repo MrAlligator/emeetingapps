@@ -289,6 +289,9 @@ class ProfileController extends BaseController
         $db = \Config\Database::connect();
         $db->table('api_tokens')->where('user_id', $userId)->delete();
 
+        // Session ini tetap login, session di perangkat lain gugur
+        session()->set('password_fp', $this->userModel->passwordFingerprint($userId));
+
         return $this->response->setJSON([
             'success' => true,
             'message' => t('alert_success_pass'),

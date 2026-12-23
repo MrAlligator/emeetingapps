@@ -278,6 +278,64 @@
     </div>
 </div>
 
+<?php
+$unclosedCreatorMeetings = $unclosed_creator_meetings ?? [];
+$unclosedCount           = count($unclosedCreatorMeetings);
+?>
+<?php if ($unclosedCount > 0): ?>
+    <div id="unclosedMeetingsBanner" class="card border-warning-subtle bg-warning-subtle bg-opacity-25 shadow-xs mb-4">
+        <div class="card-body p-3">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-start gap-2">
+                    <div class="rounded-circle bg-warning text-dark d-inline-flex align-items-center justify-content-center flex-shrink-0 mt-0.5" style="width: 30px; height: 30px;">
+                        <i class="ti ti-bell-ringing fs-6"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark small" id="unclosedBannerTitle">
+                            <?= html_escape(str_replace('__COUNT__', (string) $unclosedCount, t('reminder_unclosed_title', 'Anda memiliki __COUNT__ rapat selesai yang belum ditutup'))) ?>
+                        </div>
+                        <div class="text-secondary" style="font-size: 0.75rem;">
+                            <?= t('reminder_unclosed_desc', 'Lengkapi notulensi atau tandai selesai agar status rapat tercatat rapi.') ?>
+                        </div>
+                    </div>
+                </div>
+                <?php if ($unclosedCount > 3): ?>
+                    <a href="<?= site_url('my-bookings') ?>" class="btn btn-sm btn-outline-dark rounded-pill px-3 py-1 align-self-start align-self-md-center text-nowrap" style="font-size: 0.75rem;">
+                        <?= t('reminder_view_all_my_meetings', 'Lihat Semua di Rapat Saya') ?>
+                    </a>
+                <?php endif; ?>
+            </div>
+
+            <div class="d-flex flex-column gap-2" id="unclosedMeetingsList">
+                <?php foreach (array_slice($unclosedCreatorMeetings, 0, 3) as $um): ?>
+                    <div class="bg-white border rounded-3 px-3 py-2 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2" data-unclosed-id="<?= (int) $um['id'] ?>">
+                        <div style="min-width: 0;">
+                            <div class="fw-semibold text-dark small text-truncate"><?= html_escape($um['title']) ?></div>
+                            <div class="text-muted" style="font-size: 0.74rem;">
+                                <i class="ti ti-calendar me-1"></i><?= html_escape($um['meeting_date']) ?>
+                                &bull; <?= html_escape(substr((string) $um['start_time'], 0, 5)) ?> - <?= html_escape(substr((string) $um['end_time'], 0, 5)) ?> WIB
+                                <?php if (!empty($um['room_name'])): ?>
+                                    &bull; <?= html_escape($um['room_name']) ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold py-1 px-2.5 d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="openNotulensiFromReminder(<?= (int) $um['id'] ?>)">
+                                <i class="ti ti-notes"></i>
+                                <span><?= t('fill_minutes', 'Isi Notulensi') ?></span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5 d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="quickCloseUnclosedMeeting(<?= (int) $um['id'] ?>, this)">
+                                <i class="ti ti-check"></i>
+                                <span><?= t('reminder_btn_quick_close', 'Tutup Cepat') ?></span>
+                            </button>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3">
         <div class="card p-3 border rounded-2 h-100">
@@ -593,6 +651,15 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
+                    <?php if (!empty($unclosed_creator_meetings)): ?>
+                        <div id="bookingUnclosedNudge" class="alert alert-warning border-warning-subtle py-2 px-3 small mb-3 d-flex align-items-start gap-2" role="status">
+                            <i class="ti ti-alert-circle fs-5 text-warning flex-shrink-0 mt-0.5"></i>
+                            <div class="flex-grow-1">
+                                <span id="bookingUnclosedNudgeText"><?= html_escape(str_replace('__COUNT__', (string) count($unclosed_creator_meetings), t('reminder_booking_nudge', 'Pengingat: Anda masih memiliki __COUNT__ rapat sebelumnya yang belum ditutup. Anda tetap dapat membuat jadwal baru.'))) ?></span>
+                                <a href="<?= site_url('my-bookings') ?>" class="fw-semibold text-dark text-decoration-underline ms-1"><?= t('nav_my_bookings', 'Rapat Saya') ?></a>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                     <!-- Live Conflict Alert Box (C-4) -->
                     <div id="conflictAlert" class="alert d-none mb-3" role="alert"></div>
 
@@ -1166,13 +1233,16 @@
         setInterval(updateClock, 1000);
     }
 
+    const minAdvanceMinutes = <?= max(0, (int) app_setting('booking_min_advance_minutes', '15')) ?>;
+
     function getNextUpcomingSlot() {
         const now = new Date();
         let minutes = now.getMinutes();
         let hours = now.getHours();
         let remainder = 15 - (minutes % 15);
         if (remainder === 15) remainder = 0;
-        minutes += remainder + 15;
+        // Jeda minimal mengikuti Pengaturan Sistem, dibulatkan ke kelipatan 15 menit
+        minutes += remainder + Math.ceil(minAdvanceMinutes / 15) * 15;
         if (minutes >= 60) {
             hours += Math.floor(minutes / 60);
             minutes = minutes % 60;
@@ -1349,7 +1419,9 @@
         const recType = document.getElementById('bookRecurrenceType');
         const untilCol = document.getElementById('recurrenceUntilCol');
         const untilInput = document.getElementById('bookRecurrenceUntil');
+        const unclosedNudge = document.getElementById('bookingUnclosedNudge');
         if (recWrapper) recWrapper.classList.remove('d-none');
+        if (unclosedNudge && remainingUnclosedCount > 0) unclosedNudge.classList.remove('d-none');
         if (recType) recType.value = 'none';
         if (untilCol) untilCol.classList.add('d-none');
         if (untilInput) {
@@ -1472,6 +1544,8 @@
 
         const recWrapper = document.getElementById('recurrenceFieldsWrapper');
         if (recWrapper) recWrapper.classList.add('d-none');
+        const unclosedNudge = document.getElementById('bookingUnclosedNudge');
+        if (unclosedNudge) unclosedNudge.classList.add('d-none');
 
         const roomSelect = document.getElementById('bookRoomId');
         ensureSelectOption(roomSelect, b.room_id, b.room_name || ('Room #' + b.room_id));
@@ -1505,7 +1579,7 @@
         const toggleBtn = document.getElementById('btnToggleRemoveAttachment');
         const subhint = document.getElementById('existingAttachmentSubhint');
         if (b.attachment_file && attachBox && attachLink) {
-            attachLink.href = '<?= base_url("uploads/meeting_attachments/") ?>' + encodeURIComponent(b.attachment_file);
+            attachLink.href = '<?= site_url("my-bookings/attachment/") ?>' + parseInt(b.id, 10);
             attachLink.textContent = b.attachment_name || b.attachment_file;
             attachLink.classList.remove('text-decoration-line-through', 'text-muted');
             toggleBtn.className = 'btn btn-sm btn-outline-danger py-0 px-2 flex-shrink-0';
@@ -1521,6 +1595,8 @@
             if (cb) {
                 cb.checked = true;
                 onParticipantToggled(cb);
+            } else {
+                addUnlistedParticipantChip(p);
             }
         });
 
@@ -1573,6 +1649,23 @@
         updateSelectedParticipantState();
     }
 
+    // Peserta nonaktif tidak ada di daftar pilihan: tetap ikut tersimpan kecuali chip-nya dihapus
+    function addUnlistedParticipantChip(p) {
+        const userId = parseInt(p.user_id, 10);
+        const chip = document.createElement('span');
+        chip.className = 'badge bg-secondary text-white d-inline-flex align-items-center gap-1 py-1 px-2 selected-chip';
+        chip.setAttribute('data-id', userId);
+        chip.style.fontSize = '0.75rem';
+        chip.innerHTML = `
+            <input type="hidden" name="participants[]" value="${userId}">
+            <span>${escapeHtml(p.full_name || ('#' + userId))}</span>
+            <small class="opacity-75" style="font-size:0.65rem;">(${escapeHtml(<?= jt('inactive', 'Nonaktif') ?>)})</small>
+            <button type="button" class="btn-close btn-close-white p-0 ms-1" style="font-size: 0.5rem;" title="${escapeHtml(<?= jt('delete_participant') ?>)}" onclick="removeParticipantChip(${userId})"></button>
+        `;
+        document.getElementById('selectedParticipantsContainer').appendChild(chip);
+        updateSelectedParticipantState();
+    }
+
     function removeParticipantChip(userId) {
         const checkbox = document.querySelector(`.participant-checkbox[value="${userId}"]`);
         if (checkbox) {
@@ -1599,7 +1692,7 @@
     }
 
     function updateSelectedParticipantState() {
-        const selectedCount = document.querySelectorAll('.participant-checkbox:checked').length;
+        const selectedCount = document.querySelectorAll('.selected-chip').length;
         document.getElementById('selectedCountBadge').textContent = selectedCount;
 
         const notice = document.getElementById('noSelectedNotice');
@@ -1711,7 +1804,10 @@
         return selectedStart < now;
     }
 
+    let conflictCheckSeq = 0;
+
     function checkConflictLive() {
+        const seq = ++conflictCheckSeq; // hanya respons dari cek terakhir yang dipakai
         const roomId = document.getElementById('bookRoomId').value;
         const date = document.getElementById('bookDate').value;
         const start = document.getElementById('bookStartTime').value;
@@ -1755,6 +1851,7 @@
             })
             .then(res => res.json())
             .then(data => {
+                if (seq !== conflictCheckSeq) return;
                 if (data.has_conflict) {
                     alertBox.className = 'alert alert-danger py-2 small mb-3';
                     alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i><strong><?= t('conflict_schedule') ?>:</strong> ' + escapeHtml(data.message);
@@ -1917,7 +2014,7 @@
                     const attachContent = document.getElementById('detailAttachmentContent');
                     if (attachWrapper && attachContent) {
                         if (b.attachment_file) {
-                            const fileUrl = '<?= base_url("uploads/meeting_attachments/") ?>' + encodeURIComponent(b.attachment_file);
+                            const fileUrl = '<?= site_url("my-bookings/attachment/") ?>' + parseInt(b.id, 10);
                             const fileName = escapeHtml(b.attachment_name || b.attachment_file);
                             attachContent.innerHTML = `
                                 <a href="${fileUrl}" target="_blank" download class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-2 text-decoration-none">
@@ -2018,7 +2115,7 @@
                                         <i class="ti ti-circle-check fs-4 text-success flex-shrink-0"></i>
                                         <div>
                                             <div class="fw-semibold text-success-emphasis small"><?= t('minutes_available') ?></div>
-                                            <div class="text-secondary small" style="font-size:0.75rem;"><?= t('submittedby') ?>: <strong>${escapeHtml(b.notulis_name || b.host_name)}</strong> ${b.notulensi_submitted_at ? `&bull; ${escapeHtml(b.notulensi_submitted_at)}` : ''}</div>
+                                            <div class="text-secondary small" style="font-size:0.75rem;"><?= t('submittedby') ?>: <strong>${escapeHtml(b.notulis_name || b.host_name)}</strong> ${b.notulensi_submitted_at ? `&bull; ${escapeHtml(b.notulensi_submitted_at.substring(0, 16))}` : ''}</div>
                                         </div>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-success py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;" onclick="switchToNotulensiTab()">
@@ -2068,10 +2165,21 @@
                     // Render Notulensi in Tab 2
                     renderModalNotulensi(b, canSubmitNotulensi, isOngoing);
 
+                    // Pengguna di luar rapat hanya melihat info jadwal
+                    if (b.can_view_private === false) {
+                        const privateNote = `<div class="alert alert-light border small mb-0"><i class="ti ti-lock me-1"></i>${escapeHtml(<?= jt('meeting_private_note', 'Peserta, tugas, lampiran, dan notulensi hanya dapat dilihat oleh peserta rapat.') ?>)}</div>`;
+                        document.getElementById('modalNotulensiContainer').innerHTML = privateNote;
+                        document.getElementById('modalTasksListContainer').innerHTML = privateNote;
+                        document.getElementById('detailParticipantsList').innerHTML = '<span class="text-muted small">-</span>';
+                        if (bannerEl) bannerEl.innerHTML = privateNote;
+                        if (notulensiTabBadge) notulensiTabBadge.classList.add('d-none');
+                    }
+
                     // Update link tombol cetak slip pintu & tombol edit jadwal
                     const printSlipBtn = document.getElementById('detailPrintSlipBtn');
                     if (printSlipBtn) {
                         printSlipBtn.href = '<?= site_url("my-bookings/print/") ?>' + b.id + '?auto=1';
+                        printSlipBtn.classList.toggle('d-none', b.can_view_private === false);
                     }
                     const editBookingBtn = document.getElementById('detailEditBookingBtn');
                     if (editBookingBtn) {
@@ -2122,6 +2230,85 @@
             });
     }
 
+    let remainingUnclosedCount = <?= (int) count($unclosed_creator_meetings ?? []) ?>;
+
+    function openNotulensiFromReminder(bookingId) {
+        const modalEl = document.getElementById('meetingDetailModal');
+        if (modalEl) {
+            const onShown = function() {
+                modalEl.removeEventListener('shown.bs.modal', onShown);
+                switchToNotulensiTab();
+            };
+            modalEl.addEventListener('shown.bs.modal', onShown);
+        }
+        showMeetingDetailById(bookingId);
+    }
+
+    function quickCloseUnclosedMeeting(bookingId, btnEl) {
+        Swal.fire({
+            icon: 'question',
+            title: <?= jt('reminder_quick_close_confirm_title', 'Tandai Rapat Selesai?') ?>,
+            text: <?= jt('reminder_quick_close_confirm_text', 'Rapat akan ditutup tanpa mengisi notulensi. Anda tetap dapat menambahkan notulensi di lain waktu.') ?>,
+            showCancelButton: true,
+            confirmButtonColor: '#1e3a8a',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: <?= jt('reminder_btn_quick_close', 'Tutup Cepat') ?>,
+            cancelButtonText: <?= jt('btn_cancel', 'Batal') ?>,
+            reverseButtons: true
+        }).then(result => {
+            if (!result.isConfirmed) return;
+            if (btnEl) btnEl.disabled = true;
+
+            const fd = new FormData();
+            fd.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+            fd.append('booking_id', bookingId);
+
+            fetch('<?= site_url("dashboard/finish-early") ?>', {
+                    method: 'POST',
+                    body: fd
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const row = document.querySelector(`[data-unclosed-id="${bookingId}"]`);
+                        if (row) row.remove();
+                        remainingUnclosedCount = Math.max(0, remainingUnclosedCount - 1);
+                        if (remainingUnclosedCount === 0) {
+                            const banner = document.getElementById('unclosedMeetingsBanner');
+                            if (banner) banner.remove();
+                            const nudge = document.getElementById('bookingUnclosedNudge');
+                            if (nudge) nudge.classList.add('d-none');
+                        } else {
+                            const titleEl = document.getElementById('unclosedBannerTitle');
+                            if (titleEl) titleEl.textContent = (<?= jt('reminder_unclosed_title', 'Anda memiliki __COUNT__ rapat selesai yang belum ditutup') ?>).replace('__COUNT__', String(remainingUnclosedCount));
+                            const nudgeText = document.getElementById('bookingUnclosedNudgeText');
+                            if (nudgeText) nudgeText.textContent = (<?= jt('reminder_booking_nudge', 'Pengingat: Anda masih memiliki __COUNT__ rapat sebelumnya yang belum ditutup. Anda tetap dapat membuat jadwal baru.') ?>).replace('__COUNT__', String(remainingUnclosedCount));
+                        }
+                        if (typeof calendar !== 'undefined' && calendar) {
+                            calendar.refetchEvents();
+                        }
+                    } else {
+                        if (btnEl) btnEl.disabled = false;
+                        Swal.fire({
+                            icon: 'error',
+                            title: <?= jt('failed', 'Gagal') ?>,
+                            text: data.message || <?= jt('failed_connection') ?>,
+                            confirmButtonColor: '#1e3a8a'
+                        });
+                    }
+                })
+                .catch(() => {
+                    if (btnEl) btnEl.disabled = false;
+                    Swal.fire({
+                        icon: 'error',
+                        title: <?= jt('system_fail') ?>,
+                        text: <?= jt('failed_connection') ?>,
+                        confirmButtonColor: '#1e3a8a'
+                    });
+                });
+        });
+    }
+
     function switchToNotulensiTab() {
         const tabBtn = document.getElementById('tab-notulensi-tab');
         if (tabBtn) {
@@ -2160,7 +2347,7 @@
                                     </span>
                                     <span class="text-secondary small" style="font-size:0.75rem;">
                                         <?= t('meeting_host_by') ?> <strong>${escapeHtml(b.notulis_name || b.host_name)}</strong>
-                                        ${b.notulensi_submitted_at ? `&bull; ${escapeHtml(b.notulensi_submitted_at)}` : ''}
+                                        ${b.notulensi_submitted_at ? `&bull; ${escapeHtml(b.notulensi_submitted_at.substring(0, 16))}` : ''}
                                     </span>
                                 </div>
                                 ${canSubmit ? `

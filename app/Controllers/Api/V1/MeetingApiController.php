@@ -26,6 +26,11 @@ class MeetingApiController extends BaseApiController
         return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'detail', [$id]);
     }
 
+    public function attachment(int $id): ResponseInterface
+    {
+        return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'attachment', [$id]);
+    }
+
     public function checkSlot(): ResponseInterface
     {
         return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'checkSlot');

@@ -15,6 +15,50 @@ class NotificationService
     }
 
     /**
+     * Simpan notifikasi in-app, lalu kirim salinan email bila diaktifkan di Pengaturan Sistem
+     */
+    private function storeAndMail(array $rows): void
+    {
+        $this->notificationModel->insertBatch($rows);
+
+        if (app_setting('enable_email_notification', 'false') !== 'true') {
+            return;
+        }
+
+        if (config('Email')->fromEmail === '') {
+            log_message('warning', 'Notifikasi email aktif, tetapi email.fromEmail di .env belum diisi. Email tidak dikirim.');
+            return;
+        }
+
+        // Kegagalan email tidak boleh menggagalkan proses booking
+        try {
+            $recipients = Database::connect()->table('users')
+                ->select('email')
+                ->whereIn('id', array_values(array_unique(array_column($rows, 'user_id'))))
+                ->where('is_active', 1)
+                ->get()
+                ->getResultArray();
+            $addresses = array_values(array_filter(array_column($recipients, 'email')));
+            if ($addresses === []) {
+                return;
+            }
+
+            // Semua baris dalam satu pemanggilan memuat isi yang sama, cukup satu email BCC
+            $first = $rows[0];
+            $email = \Config\Services::email(null, false);
+            $email->setTo(config('Email')->fromEmail);
+            $email->setBCC($addresses);
+            $email->setSubject(trim((string) preg_replace('/\s+/u', ' ', $first['title'])));
+            $email->setMessage($first['message'] . "\n\n" . site_url(ltrim((string) $first['action_url'], '/')));
+            if (! $email->send(false)) {
+                log_message('error', 'Email notifikasi gagal dikirim: ' . strip_tags($email->printDebugger(['headers'])));
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Email notifikasi gagal dikirim: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Kirim notifikasi undangan rapat ke seluruh partisipan
      */
     public function notifyMeetingInvite(int $bookingId, array $participantUserIds, array $bookingData): int
@@ -62,7 +106,7 @@ class NotificationService
         }
 
         if (!empty($rows)) {
-            $this->notificationModel->insertBatch($rows);
+            $this->storeAndMail($rows);
             return count($rows);
         }
 
@@ -122,7 +166,7 @@ class NotificationService
         }
 
         if (!empty($rows)) {
-            $this->notificationModel->insertBatch($rows);
+            $this->storeAndMail($rows);
             return count($rows);
         }
 
@@ -177,7 +221,7 @@ class NotificationService
         }
 
         if (!empty($rows)) {
-            $this->notificationModel->insertBatch($rows);
+            $this->storeAndMail($rows);
             return count($rows);
         }
 
@@ -227,7 +271,7 @@ class NotificationService
         }
 
         if (!empty($rows)) {
-            $this->notificationModel->insertBatch($rows);
+            $this->storeAndMail($rows);
             return count($rows);
         }
 
@@ -273,6 +317,70 @@ class NotificationService
         }
 
         if (!empty($rows)) {
+            $this->storeAndMail($rows);
+            return count($rows);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Kirim notifikasi pengingat 1x per rapat bagi creator yang belum menutup rapat lewat jam selesai
+     */
+    public function notifyUnclosedMeetingsReminder(int $creatorUserId, array $unclosedMeetings): int
+    {
+        if ($creatorUserId <= 0 || empty($unclosedMeetings)) {
+            return 0;
+        }
+
+        $bookingIds = array_values(array_unique(array_filter(array_map(static fn ($m) => (int) ($m['id'] ?? 0), $unclosedMeetings))));
+        if (empty($bookingIds)) {
+            return 0;
+        }
+
+        $existing = $this->notificationModel
+            ->select('reference_id')
+            ->where('user_id', $creatorUserId)
+            ->where('type', 'meeting_reminder')
+            ->whereIn('reference_id', $bookingIds)
+            ->findAll();
+        $alreadyNotified = array_flip(array_map('intval', array_column($existing, 'reference_id')));
+
+        $now  = date('Y-m-d H:i:s');
+        $rows = [];
+        foreach ($unclosedMeetings as $m) {
+            $bid = (int) ($m['id'] ?? 0);
+            if ($bid <= 0 || isset($alreadyNotified[$bid])) {
+                continue;
+            }
+            $mTitle = (string) ($m['title'] ?? 'Meeting');
+            $mDate  = (string) ($m['meeting_date'] ?? date('Y-m-d'));
+
+            $rows[] = [
+                'user_id'      => $creatorUserId,
+                'type'         => 'meeting_reminder',
+                'title'        => t('notif_reminder_title_prefix', 'Pengingat Tutup Rapat:') . ' ' . $mTitle,
+                'message'      => sprintf(
+                    t('notif_reminder_body_tpl', 'Rapat "%s" (%s) telah selesai. Mohon isi notulensi atau tandai selesai.'),
+                    $mTitle,
+                    $mDate
+                ),
+                'reference_id' => $bid,
+                'action_url'   => '/dashboard?booking_id=' . $bid,
+                'metadata'     => json_encode([
+                    'meeting_title' => $mTitle,
+                    'room_name'     => $m['room_name'] ?? '',
+                    'meeting_date'  => $mDate,
+                    'start_time'    => substr((string) ($m['start_time'] ?? '00:00'), 0, 5),
+                    'end_time'      => substr((string) ($m['end_time'] ?? '00:00'), 0, 5),
+                ], JSON_UNESCAPED_UNICODE),
+                'is_read'      => false,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
             $this->notificationModel->insertBatch($rows);
             return count($rows);
         }
@@ -298,7 +406,7 @@ class NotificationService
             'task_id'       => $taskId,
         ], JSON_UNESCAPED_UNICODE);
 
-        return (bool) $this->notificationModel->insert([
+        $this->storeAndMail([[
             'user_id'      => $assignedToUserId,
             'type'         => 'task_assigned',
             'title'        => $title,
@@ -309,7 +417,9 @@ class NotificationService
             'is_read'      => false,
             'created_at'   => $now,
             'updated_at'   => $now,
-        ]);
+        ]]);
+
+        return true;
     }
 
     /**
@@ -350,7 +460,7 @@ class NotificationService
         }
 
         if (!empty($rows)) {
-            $this->notificationModel->insertBatch($rows);
+            $this->storeAndMail($rows);
             return count($rows);
         }
 

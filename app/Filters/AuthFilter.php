@@ -27,6 +27,25 @@ class AuthFilter implements FilterInterface
     {
         helper('cookie');
 
+        if (session()->get('isLoggedIn')) {
+            // Muat ulang dari DB tiap request agar nonaktif & perubahan role langsung berlaku
+            $userData = refresh_user_session();
+            if ($userData && !empty($userData['is_active'])) {
+                // Password berubah sejak login: session ini tidak berlaku lagi
+                $current = model(\App\Models\UserModel::class)->passwordFingerprint((int) $userData['id']);
+                $stored  = session()->get('password_fp');
+                if ($stored === null) {
+                    session()->set('password_fp', $current); // session dari sebelum fitur ini ada
+                    return;
+                }
+                if (hash_equals((string) $stored, $current)) {
+                    return;
+                }
+            }
+
+            session()->remove(['password_fp', 'isLoggedIn', 'id', 'user_id', 'role', 'is_active', 'user_detail']);
+        }
+
         if (!session()->get('isLoggedIn')) {
             $rememberToken = get_cookie('remember_token');
             if ($rememberToken) {
@@ -40,7 +59,10 @@ class AuthFilter implements FilterInterface
                 if ($tokenData) {
                     $userData = refresh_user_session((int) $tokenData->user_id);
                     if ($userData && !empty($userData['is_active'])) {
-                        session()->set('isLoggedIn', true);
+                        session()->set([
+                            'isLoggedIn'  => true,
+                            'password_fp' => model(\App\Models\UserModel::class)->passwordFingerprint((int) $userData['id']),
+                        ]);
 
                         // Perbarui waktu penggunaan token
                         $db->table('api_tokens')
@@ -57,6 +79,14 @@ class AuthFilter implements FilterInterface
 
             session()->setFlashdata('error_code', 401);
             session()->setFlashdata('error', t('unauthorized'));
+
+            if ($request instanceof \CodeIgniter\HTTP\IncomingRequest && $request->isAJAX()) {
+                return service('response')->setStatusCode(401)->setJSON([
+                    'status'  => 'error',
+                    'success' => false,
+                    'message' => t('alert_session', 'Sesi login telah berakhir. Silakan login kembali.'),
+                ]);
+            }
 
             return redirect()->to(base_url('/'));
         }

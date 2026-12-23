@@ -26,31 +26,59 @@
         window.CSRF_TOKEN = <?= json_encode(csrf_hash(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
         (function() {
             const unsafeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+            const loginUrl = <?= json_encode(base_url('/'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+            const pingUrl = <?= json_encode(site_url('notifications/unread-count'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+
+            // 401 = sesi habis. POST saat sesi habis ditolak CSRF lebih dulu (403), jadi pastikan lewat ping.
+            function checkSessionAlive(status) {
+                if (status === 401) {
+                    window.location.href = loginUrl;
+                    return;
+                }
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', pingUrl);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.onload = function() {
+                    if (xhr.status === 401) window.location.href = loginUrl;
+                };
+                xhr.send();
+            }
             if (typeof window.fetch === 'function') {
                 const _origFetch = window.fetch.bind(window);
                 window.fetch = function(input, init) {
                     init = init ? Object.assign({}, init) : {};
                     const method = String(init.method || (input && input.method) || 'GET').toUpperCase();
-                    if (unsafeMethods.includes(method) && window.CSRF_TOKEN) {
-                        try {
-                            const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                            const target = new URL(rawUrl, window.location.href);
-                            if (target.origin === window.location.origin) {
-                                const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined) || {});
-                                if (!headers.has(window.CSRF_HEADER)) {
-                                    headers.set(window.CSRF_HEADER, window.CSRF_TOKEN);
-                                }
-                                if (!headers.has('X-Requested-With')) {
-                                    headers.set('X-Requested-With', 'XMLHttpRequest');
-                                }
-                                init.headers = headers;
+                    let sameOrigin = false;
+                    try {
+                        const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                        const target = new URL(rawUrl, window.location.href);
+                        sameOrigin = target.origin === window.location.origin;
+                        if (sameOrigin) {
+                            const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined) || {});
+                            if (unsafeMethods.includes(method) && window.CSRF_TOKEN && !headers.has(window.CSRF_HEADER)) {
+                                headers.set(window.CSRF_HEADER, window.CSRF_TOKEN);
                             }
-                        } catch (e) {}
-                    }
-                    return _origFetch(input, init);
+                            if (!headers.has('X-Requested-With')) {
+                                headers.set('X-Requested-With', 'XMLHttpRequest');
+                            }
+                            init.headers = headers;
+                        }
+                    } catch (e) {}
+                    return _origFetch(input, init).then(function(res) {
+                        if (sameOrigin && (res.status === 401 || (res.status === 403 && unsafeMethods.includes(method)))) {
+                            checkSessionAlive(res.status);
+                        }
+                        return res;
+                    });
                 };
             }
             if (typeof window.jQuery !== 'undefined') {
+                window.jQuery(document).ajaxError(function(event, xhr, settings) {
+                    const method = String((settings && settings.type) || 'GET').toUpperCase();
+                    if (!settings.crossDomain && (xhr.status === 401 || (xhr.status === 403 && unsafeMethods.includes(method)))) {
+                        checkSessionAlive(xhr.status);
+                    }
+                });
                 window.jQuery.ajaxSetup({
                     beforeSend: function(xhr, settings) {
                         const method = String((settings && settings.type) || 'GET').toUpperCase();
@@ -412,6 +440,7 @@
             'days_ago'    => t('days_ago', 'hari lalu'),
             'invitation'  => t('invitation', 'Undangan'),
             'updated'     => t('notif_badge_updated', 'Jadwal Diubah'),
+            'reminder'    => t('notif_badge_reminder', 'Pengingat'),
             'tasks'       => t('meeting_btn_tasks', 'Tugas'),
             'notes'       => t('meeting_btn_notes', 'Notulensi'),
             'cancelled'   => t('cancelled', 'Dibatalkan'),

@@ -141,6 +141,12 @@
                         $badgeClass = 'bg-info-subtle text-info border border-info-subtle';
                         $iconClass = 'ti-calendar-time';
                         $iconBg = 'bg-info-subtle text-info';
+                    } elseif ($type === 'meeting_reminder') {
+                        $borderAccent = '#d97706';
+                        $badgeText = t('notif_badge_reminder', 'Pengingat');
+                        $badgeClass = 'bg-warning-subtle text-warning border border-warning-subtle';
+                        $iconClass = 'ti-bell-ringing';
+                        $iconBg = 'bg-warning-subtle text-warning';
                     } elseif ($type === 'task_assigned') {
                         $borderAccent = '#f59e0b';
                         $badgeText = t('new_task');
@@ -255,12 +261,12 @@
                                                 </a>
                                             <?php endif; ?>
 
-                                        <?php elseif ($type === 'meeting_invite' || $type === 'meeting_updated' || $type === 'notulensi_published'): ?>
+                                        <?php elseif ($type === 'meeting_invite' || $type === 'meeting_updated' || $type === 'meeting_reminder' || $type === 'notulensi_published'): ?>
                                             <a href="<?= site_url('dashboard?booking_id=' . (int) $n['reference_id']) ?>"
                                                 class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1.5 shadow-xs btn-open-meeting"
                                                 data-id="<?= (int) $n['id'] ?>" style="font-size: 0.8125rem;">
-                                                <i class="ti <?= ($type === 'meeting_updated') ? 'ti-calendar-time' : 'ti-calendar-event' ?>"></i>
-                                                <span><?= ($type === 'notulensi_published') ? t('read_notulen') : t('see_meeting_schedule') ?></span>
+                                                <i class="ti <?= ($type === 'meeting_updated') ? 'ti-calendar-time' : (($type === 'meeting_reminder') ? 'ti-bell-ringing' : 'ti-calendar-event') ?>"></i>
+                                                <span><?= ($type === 'notulensi_published') ? t('read_notulen') : (($type === 'meeting_reminder') ? t('reminder_open_meeting', 'Buka & Tutup Rapat') : t('see_meeting_schedule')) ?></span>
                                             </a>
 
                                         <?php elseif ($type === 'meeting_cancelled'): ?>

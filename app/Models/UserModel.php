@@ -315,6 +315,9 @@ class UserModel extends Model
 
         if ($id !== null && $id > 0) {
             if ($this->update($id, $data)) {
+                if (isset($data['password_hash']) || (array_key_exists('is_active', $data) && !$data['is_active'])) {
+                    $this->revokeTokens($id);
+                }
                 return (int) $id;
             }
             return false;
@@ -338,7 +341,30 @@ class UserModel extends Model
         $isActive = ($currentStatus === true || $currentStatus === 't' || $currentStatus === 1 || $currentStatus === '1');
         $newStatus = $isActive ? false : true;
 
-        return (bool) $this->update($id, ['is_active' => $newStatus]);
+        $ok = (bool) $this->update($id, ['is_active' => $newStatus]);
+        if ($ok && !$newStatus) {
+            $this->revokeTokens($id);
+        }
+
+        return $ok;
+    }
+
+    /**
+     * Sidik password saat ini. Disimpan di session agar session lama gugur ketika password berubah
+     */
+    public function passwordFingerprint(int $id): string
+    {
+        $row = $this->db->table('users')->select('password_hash')->where('id', $id)->get()->getRowArray();
+
+        return hash('sha256', (string) ($row['password_hash'] ?? ''));
+    }
+
+    /**
+     * Cabut seluruh token Remember-Me & API milik pengguna
+     */
+    public function revokeTokens(int $id): void
+    {
+        $this->db->table('api_tokens')->where('user_id', $id)->delete();
     }
 
     /**
@@ -347,7 +373,12 @@ class UserModel extends Model
     public function resetPassword(int $id, string $newPassword): bool
     {
         $hash = password_hash($newPassword, PASSWORD_BCRYPT);
-        return (bool) $this->update($id, ['password_hash' => $hash]);
+        $ok   = (bool) $this->update($id, ['password_hash' => $hash]);
+        if ($ok) {
+            $this->revokeTokens($id);
+        }
+
+        return $ok;
     }
 
     /**

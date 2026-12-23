@@ -374,36 +374,15 @@
     let currentRoomFilter = 'all'; // 'all', or specific room name
     let mobileBookingLimit = 20;
     let allFilteredBookings = [];
+    let totalFilteredBookings = 0;
 
-    // Custom DataTables filter extension (runs instantly in memory)
-    $.fn.dataTable.ext.search.push(function(settings, data, dataIndex, rowData) {
-        if (settings.nTable.id !== 'myBookingsTable') {
-            return true;
-        }
+    // Di HP, kartu memuat satu halaman yang membesar tiap "Muat Lebih Banyak"
+    const isMobileBookings = window.matchMedia('(max-width: 767.98px)').matches;
 
-        // 1. Filter status pelaksanaan (timing state)
-        if (currentTimingFilter !== 'all') {
-            if (rowData.timing_state !== currentTimingFilter) {
-                return false;
-            }
-        }
-
-        // 2. Filter peran pengguna
-        if (currentRoleFilter !== 'all') {
-            if (rowData.user_role !== currentRoleFilter) {
-                return false;
-            }
-        }
-
-        // 3. Filter ruangan
-        if (currentRoomFilter !== 'all') {
-            if (rowData.room_name !== currentRoomFilter) {
-                return false;
-            }
-        }
-
-        return true;
-    });
+    function resetMobileBookingPage() {
+        mobileBookingLimit = 20;
+        if (isMobileBookings && myBookingsTable) myBookingsTable.page.len(mobileBookingLimit);
+    }
 
     $(document).ready(function() {
         initMyBookingsTable();
@@ -412,10 +391,17 @@
     function initMyBookingsTable() {
         myBookingsTable = $('#myBookingsTable').DataTable({
             processing: true,
-            serverSide: false,
+            serverSide: true,
+            searchDelay: 400,
             ajax: {
                 url: '<?= $ajax_url ?? site_url("my-bookings/get_data") ?>',
                 type: 'GET',
+                data: function(d) {
+                    d.timing = currentTimingFilter;
+                    d.role = currentRoleFilter;
+                    d.room = currentRoomFilter;
+                    delete d.columns; // tidak dipakai server, memperpanjang URL
+                },
                 dataSrc: function(json) {
                     if (json && json.data) {
                         // Update badge counters
@@ -580,10 +566,10 @@
                 }
             ],
             order: [],
-            pageLength: 10,
+            pageLength: isMobileBookings ? mobileBookingLimit : 10,
             lengthMenu: [
-                [10, 25, 50, 100, -1],
-                ['10', '25', '50', '100', '<?= addslashes(t("dt_all")) ?>']
+                [10, 25, 50, 100],
+                ['10', '25', '50', '100']
             ],
             language: {
                 search: "_INPUT_",
@@ -608,9 +594,8 @@
                 // Update mobile cards view on every filter, search, and page change
                 try {
                     const api = this.api();
-                    allFilteredBookings = api.rows({
-                        search: 'applied'
-                    }).data().toArray();
+                    allFilteredBookings = api.rows().data().toArray();
+                    totalFilteredBookings = api.page.info().recordsDisplay;
                     renderMobileCards();
                 } catch (e) {
                     console.debug('Mobile cards render error:', e);
@@ -626,7 +611,7 @@
         const loadMoreText = document.getElementById('myBookingsLoadMoreText');
         if (!container) return;
 
-        const totalAvailable = allFilteredBookings.length;
+        const totalAvailable = totalFilteredBookings;
         const items = allFilteredBookings.slice(0, mobileBookingLimit);
 
         if (!items || items.length === 0) {
@@ -796,7 +781,7 @@
 
     function loadMoreMobileBookings() {
         mobileBookingLimit += 20;
-        renderMobileCards();
+        myBookingsTable.page.len(mobileBookingLimit).draw();
     }
 
     function clearMobileBookingSearch() {
@@ -804,13 +789,14 @@
         if (input) {
             input.value = '';
             $('#btnMobileClearBookingSearch').addClass('d-none');
-            mobileBookingLimit = 20;
+            resetMobileBookingPage();
             if (myBookingsTable) {
                 myBookingsTable.search('').draw();
             }
         }
     }
 
+    let mobileSearchTimer = null;
     $(document).on('input', '#mobileSearchBookingInput', function() {
         const query = this.value;
         if (query.length > 0) {
@@ -818,15 +804,19 @@
         } else {
             $('#btnMobileClearBookingSearch').addClass('d-none');
         }
-        mobileBookingLimit = 20;
-        if (myBookingsTable) {
-            myBookingsTable.search(query).draw();
-        }
+        clearTimeout(mobileSearchTimer);
+        mobileSearchTimer = setTimeout(function() {
+            resetMobileBookingPage();
+            if (myBookingsTable) {
+                myBookingsTable.search(query).draw();
+            }
+        }, 400);
     });
 
     // Filter Trigger Handlers
     function setTimingFilter(timing, btnElement) {
         currentTimingFilter = timing;
+        resetMobileBookingPage();
         $('#filterPills .btn-filter').removeClass('active');
         $(btnElement).addClass('active');
         myBookingsTable.draw();
@@ -834,11 +824,13 @@
 
     function applyRoleFilter(role) {
         currentRoleFilter = role;
+        resetMobileBookingPage();
         myBookingsTable.draw();
     }
 
     function applyRoomFilter(room) {
         currentRoomFilter = room;
+        resetMobileBookingPage();
         myBookingsTable.draw();
     }
 
@@ -846,6 +838,7 @@
         currentTimingFilter = 'all';
         currentRoleFilter = 'all';
         currentRoomFilter = 'all';
+        resetMobileBookingPage();
 
         $('#filterPills .btn-filter').removeClass('active');
         $('#filterPills [data-filter="all"]').addClass('active');
@@ -1339,7 +1332,7 @@
             `;
         }
         if (b.attachment_file) {
-            const fileUrl = '<?= base_url("uploads/meeting_attachments/") ?>' + encodeURIComponent(b.attachment_file);
+            const fileUrl = '<?= site_url("my-bookings/attachment/") ?>' + parseInt(b.id, 10);
             prepSection += `
                 <div class="card border border-light-subtle rounded-3 mb-3 bg-white">
                     <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between gap-2">
@@ -1481,7 +1474,7 @@
                 `;
             } else {
                 var rawNote = '<?= t('note_notulen') ?>';
-                let useNote = rawNote.replace("________", b.host_name);
+                let useNote = rawNote.replaceAll("________", () => escapeHtml(b.host_name));
                 bodyEl.innerHTML = metaHeader + `
                     <div class="text-center py-5 text-muted bg-light bg-opacity-50 rounded-3 border">
                         <i class="ti ti-notes-off fs-1 d-block mb-2 text-secondary opacity-50"></i>
