@@ -551,6 +551,14 @@
                                 <i class="ti ti-calendar-time"></i> ${escapeHtml(<?= jt('meeting_btn_edit', 'Ubah') ?>)}
                             </a>`);
                         }
+                        if (row.can_check_in) {
+                            const until = row.check_in_until ? ` (${escapeHtml(<?= jt('checkin_before', 'sebelum') ?>)} ${escapeHtml(row.check_in_until)})` : '';
+                            btns.unshift(`<button type="button" class="btn btn-success btn-sm py-1 px-2 text-nowrap d-inline-flex align-items-center gap-1" onclick="checkInMeeting(${parseInt(row.id, 10)})">
+                                <i class="ti ti-door-enter"></i> ${escapeHtml(<?= jt('checkin_btn', 'Check-in') ?>)}${until}
+                            </button>`);
+                        } else if (row.checked_in_at && ['upcoming', 'ongoing'].includes(row.timing_state)) {
+                            btns.unshift(`<span class="badge bg-success-subtle text-success border border-success-subtle align-self-center"><i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('checkin_done', 'Sudah check-in') ?>)} ${escapeHtml(row.checked_in_at.substring(11, 16))}</span>`);
+                        }
                         if (row.can_finish) {
                             btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="<?= addslashes(t("meeting_btn_finish")) ?>">
                                 <i class="ti ti-player-stop"></i> <?= addslashes(t("meeting_btn_finish")) ?>
@@ -691,6 +699,14 @@
                 btns.push(`<a href="<?= site_url('dashboard?edit_booking=') ?>${parseInt(row.id, 10)}" class="btn btn-outline-primary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.775rem;" title="${escapeHtml(<?= jt('booking_btn_edit', 'Ubah Jadwal') ?>)}">
                     <i class="ti ti-calendar-time"></i> ${escapeHtml(<?= jt('meeting_btn_edit', 'Ubah') ?>)}
                 </a>`);
+            }
+            if (row.can_check_in) {
+                const until = row.check_in_until ? ` (${escapeHtml(<?= jt('checkin_before', 'sebelum') ?>)} ${escapeHtml(row.check_in_until)})` : '';
+                btns.unshift(`<button type="button" class="btn btn-success btn-sm py-1 px-3 rounded-pill text-nowrap d-inline-flex align-items-center gap-1" onclick="checkInMeeting(${parseInt(row.id, 10)})" style="font-size: 0.775rem;">
+                    <i class="ti ti-door-enter"></i> ${escapeHtml(<?= jt('checkin_btn', 'Check-in') ?>)}${until}
+                </button>`);
+            } else if (row.checked_in_at && ['upcoming', 'ongoing'].includes(row.timing_state)) {
+                btns.unshift(`<span class="badge bg-success-subtle text-success border border-success-subtle align-self-center"><i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('checkin_done', 'Sudah check-in') ?>)} ${escapeHtml(row.checked_in_at.substring(11, 16))}</span>`);
             }
             if (row.can_finish) {
                 btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">
@@ -1549,6 +1565,34 @@
                     icon: 'error',
                     title: '<?= t('network_error') ?>',
                     text: "<?= t('failed_connection') ?>"
+                });
+            });
+    }
+
+    function checkInMeeting(bookingId) {
+        const formData = new FormData();
+        formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+        formData.append('booking_id', bookingId);
+
+        fetch('<?= site_url("my-bookings/check-in") ?>', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                Swal.fire({
+                    icon: res.success ? 'success' : 'error',
+                    title: res.success ? <?= jt('checkin_btn', 'Check-in') ?> : <?= jt('failed', 'Gagal') ?>,
+                    text: res.message
+                });
+                if (myBookingsTable) myBookingsTable.ajax.reload(null, false);
+            })
+            .catch(err => {
+                console.error('Error checking in:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: <?= jt('system_fail', 'Kesalahan Sistem') ?>,
+                    text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
                 });
             });
     }

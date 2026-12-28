@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BookingModel;
 use App\Models\RoomModel;
+use App\Models\SettingModel;
 use App\Models\UserModel;
 use App\Services\NotificationService;
 
@@ -11,6 +12,7 @@ class BookingService
 {
     public const MAX_RECURRING_OCCURRENCES = 24;
     public const MAX_TITLE_LENGTH          = 150; // bookings.title NVARCHAR(150)
+    public const CHECK_IN_EARLY_MINUTES    = 10;
 
     protected BookingModel $bookingModel;
     protected RoomModel $roomModel;
@@ -37,6 +39,8 @@ class BookingService
         string $recurrenceType = 'none',
         ?string $recurrenceUntil = null
     ): array {
+        $this->releaseNoShows();
+
         // Standarisasi format jam ke H:i:s
         $startTime       = substr($startTime, 0, 5) . ':00';
         $endTime         = substr($endTime, 0, 5) . ':00';
@@ -238,6 +242,7 @@ class BookingService
         }
 
         // 5. Atomic collision check & batch create via model
+        $this->releaseNoShows();
         $result = $this->bookingModel->createBookingsBatch($payloads, $participantIds);
 
         if (!$result['success']) {
@@ -327,6 +332,7 @@ class BookingService
      */
     public function updateBooking(int $bookingId, int $actorUserId, array $data, array $participantIds = [], bool $isAdmin = false): array
     {
+        $this->releaseNoShows();
         $booking = $this->bookingModel->getBookingById($bookingId);
         if (!$booking) {
             return ['success' => false, 'message' => t('booking_not_found')];
@@ -399,6 +405,12 @@ class BookingService
                 ? trim((string) $data['things_to_bring'])
                 : null,
         ];
+
+        // Check-in hanya berlaku untuk ruangan dan jam mulai yang dipakai saat check-in
+        if ($roomChanged || (string) $booking['meeting_date'] !== $meetingDate || substr((string) $booking['start_time'], 0, 5) !== substr($startTime, 0, 5)) {
+            $updatePayload['checked_in_at'] = null;
+            $updatePayload['checked_in_by'] = null;
+        }
 
         if (array_key_exists('attachment_file', $data)) {
             $updatePayload['attachment_file'] = $data['attachment_file'];
@@ -576,6 +588,78 @@ class BookingService
             ];
         }
         return ['success' => false, 'message' => t('failed_connection')];
+    }
+
+    /**
+     * Batas check-in dalam menit setelah rapat mulai (0 = fitur mati)
+     */
+    public function checkInMinutes(): int
+    {
+        return max(0, (int) app_setting('booking_checkin_minutes', '0'));
+    }
+
+    /**
+     * Apakah tombol check-in tampil, dan sampai jam berapa sebelum ruangan dilepas
+     *
+     * @return array{can_check_in:bool, check_in_until:?string}
+     */
+    public function checkInStatus(array $booking, bool $allowed, int $grace, ?int $now = null): array
+    {
+        $now ??= time();
+        $start = strtotime($booking['meeting_date'] . ' ' . $booking['start_time']);
+        $end   = strtotime($booking['meeting_date'] . ' ' . $booking['end_time']);
+        $open  = $allowed && $grace > 0 && $booking['status'] === 'confirmed' && empty($booking['checked_in_at'])
+            && $now >= $start - self::CHECK_IN_EARLY_MINUTES * 60 && $now < $end;
+        $deadline = $start + $grace * 60;
+
+        return [
+            'can_check_in'   => $open,
+            'check_in_until' => $open && $now < $deadline && $deadline < $end ? date('H:i', $deadline) : null,
+        ];
+    }
+
+    /**
+     * Check-in oleh penyelenggara, peserta, atau Admin
+     */
+    public function checkIn(int $bookingId, int $userId, bool $isAdmin = false): array
+    {
+        $booking = $this->bookingModel->getBookingById($bookingId);
+        if (!$booking) {
+            return ['success' => false, 'message' => t('booking_not_found')];
+        }
+
+        $memberIds = array_map('intval', array_merge([$booking['user_id']], array_column($booking['participants'], 'user_id')));
+        if (!$isAdmin && !in_array($userId, $memberIds, true)) {
+            return ['success' => false, 'message' => t('checkin_denied', 'Hanya penyelenggara atau peserta rapat yang dapat check-in.')];
+        }
+
+        if (!$this->checkInStatus($booking, true, $this->checkInMinutes())['can_check_in'] || !$this->bookingModel->checkIn($bookingId, $userId)) {
+            return ['success' => false, 'message' => t('checkin_unavailable', 'Check-in belum dibuka, sudah dilakukan, atau rapat sudah ditutup.')];
+        }
+
+        return ['success' => true, 'message' => t('checkin_success', 'Check-in berhasil. Ruangan tetap untuk rapat Anda.')];
+    }
+
+    /**
+     * Lepas ruangan yang tidak dipakai dan beri tahu penyelenggara serta peserta. Kegagalan tidak menghentikan halaman.
+     */
+    public function releaseNoShows(): void
+    {
+        $grace = $this->checkInMinutes();
+        if ($grace === 0) {
+            return;
+        }
+
+        try {
+            $setting = model(SettingModel::class)->where('setting_key', 'booking_checkin_minutes')->first();
+            foreach ($this->bookingModel->releaseNoShows($grace, (string) ($setting['updated_at'] ?? '')) as $id) {
+                $booking = $this->bookingModel->getBookingById($id);
+                $userIds = array_map('intval', array_merge([$booking['user_id']], array_column($booking['participants'], 'user_id')));
+                $this->notificationService->notifyMeetingCancelled($id, array_values(array_unique($userIds)), $booking['title'], $booking['cancel_reason']);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Pelepasan ruangan tanpa check-in gagal: ' . $e->getMessage());
+        }
     }
 
     /**

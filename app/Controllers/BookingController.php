@@ -104,6 +104,22 @@ class BookingController extends BaseController
     }
 
     /**
+     * Check-in rapat (host, peserta, atau pemegang akses update all-meetings)
+     */
+    public function checkIn(): ResponseInterface
+    {
+        $result = $this->bookingService->checkIn(
+            (int) $this->request->getPost('booking_id'),
+            (int) session('user_id'),
+            can_access_action('update', 'all-meetings')
+        );
+
+        return $this->response
+            ->setStatusCode($result['success'] ? 200 : 400)
+            ->setJSON($result);
+    }
+
+    /**
      * Unduh lampiran rapat (hanya host, peserta, atau pemegang akses all-meetings)
      */
     public function attachment(int $id): ResponseInterface
@@ -149,6 +165,7 @@ class BookingController extends BaseController
 
             return is_string($value) ? $value : '';
         };
+        $this->bookingService->releaseNoShows();
         $search = $this->request->getGet('search');
         $order  = $this->request->getGet('order');
         $page   = $this->bookingModel->getMeetingsPage((int) session('user_id'), $allMeetings, [
@@ -168,8 +185,10 @@ class BookingController extends BaseController
         $canUpdateAll = can_access_action('update', 'all-meetings');
         $canCancelAll = can_access_action('delete', 'all-meetings');
         $now          = date('Y-m-d H:i:s');
+        $checkInMins  = $this->bookingService->checkInMinutes();
 
         foreach ($meetings as &$m) {
+            $m += $this->bookingService->checkInStatus($m, $m['user_role'] !== 'other' || $canUpdateAll, $checkInMins);
             $meetingEnd   = $m['meeting_date'] . ' ' . $m['end_time'];
             $meetingStart = $m['meeting_date'] . ' ' . $m['start_time'];
             $isHost       = ($m['user_role'] === 'host');

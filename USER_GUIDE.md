@@ -122,6 +122,7 @@ Admin HRGA mengelola operasional harian ruang rapat dan fasilitas tanpa menyentu
 #### 3. Saat Rapat Berlangsung & Pembatalan (`/dashboard` & `/my-bookings`)
 - **Melihat Materi & Persiapan:** Peserta klik jadwal rapat di kalender atau klik **Lihat Jadwal Rapat** dari Inbox untuk melihat detail ruangan, catatan persiapan, dan mengunduh lampiran materi.
 - **Membatalkan Rapat (Khusus Host sebelum rapat dimulai):** Buka **Rapat Saya** (`/my-bookings`) -> klik **Batalkan** -> masukkan alasan pembatalan. Slot ruangan langsung terbuka kembali dan peserta menerima notifikasi pembatalan beserta alasannya.
+- **Check-in Ruangan:** Mulai 10 menit sebelum rapat, Host atau salah satu peserta menekan tombol **Check-in** pada agenda hari ini di dashboard atau di **Rapat Saya**. Jika belum ada yang check-in sampai batas waktu yang tampil di tombol (15 menit setelah mulai pada data demo), rapat dibatalkan dan ruangan bebas dipesan lagi. Jika tanggal, jam mulai, atau ruangan diubah, check-in perlu diulang.
 - **Menyelesaikan Rapat Lebih Awal (*Finish Early*):** Jika rapat dijadwalkan pukul `10:00–12:00` namun selesai pukul `11:00`, Host dapat menekan tombol **Selesai** pada kartu rapat yang sedang berlangsung agar ruangan langsung berstatus **Tersedia** untuk rekan kerja lain.
 
 #### 4. Menulis Notulensi & Membagi Tugas Pasca-Rapat (`/my-bookings` atau Modal Detail Rapat)

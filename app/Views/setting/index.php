@@ -172,6 +172,25 @@
                         </small>
                     </div>
 
+                    <!-- Batas Check-in Ruangan -->
+                    <div class="mb-3">
+                        <label for="checkInMinutes" class="form-label small fw-semibold text-dark">
+                            <?= t('setting_checkin_label', 'Batas Check-in Ruangan') ?>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0 text-muted">
+                                <i class="ti ti-door-enter"></i>
+                            </span>
+                            <input type="number" class="form-control border-start-0 font-monospace" id="checkInMinutes" name="booking_checkin_minutes"
+                                value="<?= (int) ($settings_map['booking_checkin_minutes'] ?? 0) ?>"
+                                min="0" max="120" required>
+                            <span class="input-group-text bg-light text-muted small"><?= t('minute') ?></span>
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.725rem;">
+                            <?= t('setting_checkin_note', 'Isi 0 untuk menonaktifkan. Jika > 0, rapat tanpa check-in dibatalkan setelah sekian menit dan ruangannya bebas lagi.') ?>
+                        </small>
+                    </div>
+
                     <!-- Auto-Close Rapat Lewat Tenggat -->
                     <div class="mb-2">
                         <label for="autoCloseHours" class="form-label small fw-semibold text-dark">

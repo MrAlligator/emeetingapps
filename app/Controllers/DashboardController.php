@@ -82,6 +82,7 @@ class DashboardController extends BaseController
             'current_user'              => $currentUser,
             'count_my_today_meetings'   => $count_my_today_meetings,
             'unclosed_creator_meetings' => $unclosed_creator_meetings,
+            'check_in_minutes'          => $this->bookingService->checkInMinutes(),
         ];
         $data = array_merge($data, $dashboardStatus);
 
@@ -90,6 +91,7 @@ class DashboardController extends BaseController
 
     protected function build_dashboard_status(?int $branch_filter = null): array
     {
+        $this->bookingService->releaseNoShows();
         $rooms    = $this->roomService->getRooms(true, $branch_filter);
         $today    = date('Y-m-d');
         $now_time = date('H:i:s');
@@ -99,6 +101,13 @@ class DashboardController extends BaseController
         $currentUserId = (int) (session('user_id') ?? 0);
         $canManageAll  = can_access_action('update', 'all-meetings');
         $canFinishOwn  = can_access_action('update', 'my-bookings') || can_access_action('update', 'dashboard');
+        $checkInMins   = $this->bookingService->checkInMinutes();
+        $invitedIds    = $checkInMins > 0 ? $this->bookingModel->getInvitedBookingIds(array_column($today_meetings, 'id'), $currentUserId) : [];
+        foreach ($today_meetings as &$tm) {
+            $allowed = $canManageAll || (int) $tm['user_id'] === $currentUserId || in_array((int) $tm['id'], $invitedIds, true);
+            $tm += $this->bookingService->checkInStatus($tm, $allowed, $checkInMins);
+        }
+        unset($tm);
         foreach ($rooms as $r) {
             $rid             = (int) $r['id'];
             $is_occupied     = false;

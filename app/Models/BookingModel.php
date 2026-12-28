@@ -25,6 +25,8 @@ class BookingModel extends Model
         'status',
         'cancelled_at',
         'cancel_reason',
+        'checked_in_at',
+        'checked_in_by',
         'notulensi',
         'notulensi_submitted_at',
         'notulensi_submitted_by',
@@ -64,7 +66,7 @@ class BookingModel extends Model
         $builder = $this->select('
                 bookings.id, bookings.booking_code, bookings.room_id, bookings.user_id,
                 bookings.title, bookings.agenda, bookings.meeting_date,
-                bookings.start_time, bookings.end_time, bookings.status,
+                bookings.start_time, bookings.end_time, bookings.status, bookings.checked_in_at,
                 bookings.recurrence_group_id, bookings.recurrence_rule,
                 rooms.name AS room_name, 
                 rooms.code AS room_code, 
@@ -315,7 +317,7 @@ class BookingModel extends Model
                 bookings.start_time, bookings.end_time, bookings.status, bookings.cancelled_at, bookings.cancel_reason,
                 bookings.notulensi, bookings.notulensi_submitted_at,
                 bookings.things_to_bring, bookings.attachment_file, bookings.attachment_name,
-                bookings.recurrence_group_id, bookings.recurrence_rule,
+                bookings.recurrence_group_id, bookings.recurrence_rule, bookings.checked_in_at,
                 r.name AS room_name, r.floor, r.color_code, r.branch_id,
                 br.name AS branch_name, br.city AS branch_city,
                 u.id AS host_id, u.full_name AS host_name, u.department AS host_department,
@@ -653,6 +655,78 @@ class BookingModel extends Model
             'cancelled_at'  => date('Y-m-d H:i:s'),
             'cancel_reason' => $reason,
         ]);
+    }
+
+    /**
+     * Catat check-in. False bila rapat sudah check-in, dilepas, atau ditutup
+     */
+    public function checkIn(int $id, int $userId): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table($this->table)
+            ->where(['id' => $id, 'status' => 'confirmed', 'checked_in_at' => null])
+            ->update(['checked_in_at' => $now, 'checked_in_by' => $userId, 'updated_at' => $now]);
+
+        return $this->db->affectedRows() > 0;
+    }
+
+    /**
+     * Lepas rapat berjalan yang belum check-in setelah batas waktu
+     *
+     * @param string $enabledSince rapat yang mulai sebelum waktu ini tidak disentuh
+     *
+     * @return int[] ID rapat yang dilepas
+     */
+    public function releaseNoShows(int $graceMinutes, string $enabledSince, ?int $nowTimestamp = null): array
+    {
+        $nowTs    = $nowTimestamp ?? time();
+        $today    = date('Y-m-d', $nowTs);
+        $cutoffTs = $nowTs - $graceMinutes * 60;
+        if ($graceMinutes <= 0 || date('Y-m-d', $cutoffTs) !== $today || substr($enabledSince, 0, 10) > $today) {
+            return [];
+        }
+
+        $rows = $this->select('id, start_time')
+            ->where(['status' => 'confirmed', 'checked_in_at' => null, 'meeting_date' => $today])
+            ->where('start_time <=', date('H:i:s', $cutoffTs))
+            ->where('start_time >=', substr($enabledSince, 0, 10) === $today ? substr($enabledSince, 11, 8) : '00:00:00')
+            ->where('end_time >', date('H:i:s', $nowTs))
+            ->findAll();
+
+        $released = [];
+        foreach ($rows as $row) {
+            // Syarat diulang agar check-in atau ubah jadwal yang terjadi bersamaan tidak tertimpa
+            $this->db->table($this->table)
+                ->where(['id' => $row['id'], 'status' => 'confirmed', 'checked_in_at' => null, 'meeting_date' => $today, 'start_time' => $row['start_time']])
+                ->update([
+                    'status'        => 'cancelled',
+                    'cancelled_at'  => date('Y-m-d H:i:s', $nowTs),
+                    'cancel_reason' => t('checkin_release_reason', 'Tidak ada check-in'),
+                    'updated_at'    => date('Y-m-d H:i:s', $nowTs),
+                ]);
+            if ($this->db->affectedRows() > 0) {
+                $released[] = (int) $row['id'];
+            }
+        }
+
+        return $released;
+    }
+
+    /**
+     * Dari daftar rapat, ambil ID yang mengundang pengguna sebagai peserta
+     */
+    public function getInvitedBookingIds(array $bookingIds, int $userId): array
+    {
+        if ($bookingIds === []) {
+            return [];
+        }
+
+        return array_map('intval', array_column($this->db->table('booking_participants')
+            ->select('booking_id')
+            ->where('user_id', $userId)
+            ->whereIn('booking_id', $bookingIds)
+            ->get()
+            ->getResultArray(), 'booking_id'));
     }
 
     /**

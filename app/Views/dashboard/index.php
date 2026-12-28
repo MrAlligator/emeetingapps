@@ -624,7 +624,14 @@ $unclosedCount           = count($unclosedCreatorMeetings);
                                     </span>
                                     <span><i class="ti ti-user text-secondary me-1"></i><?= html_escape($tm['host_name']) ?></span>
                                 </div>
-                                <div class="mt-2 text-end">
+                                <div class="mt-2 d-flex justify-content-end align-items-center gap-2">
+                                    <?php if ($tm['can_check_in']): ?>
+                                        <button type="button" class="btn btn-success btn-sm py-0 px-2 text-nowrap me-auto" style="font-size:0.75rem;" onclick="checkInMeeting(<?= (int) $tm['id'] ?>)">
+                                            <i class="ti ti-door-enter me-1"></i><?= html_escape(t('checkin_btn', 'Check-in')) ?><?= $tm['check_in_until'] ? ' (' . html_escape(t('checkin_before', 'sebelum')) . ' ' . $tm['check_in_until'] . ')' : '' ?>
+                                        </button>
+                                    <?php elseif (!empty($tm['checked_in_at']) && !$is_past): ?>
+                                        <span class="text-success small me-auto" style="font-size:0.725rem;"><i class="ti ti-check me-1"></i><?= html_escape(t('checkin_done', 'Sudah check-in')) ?> <?= substr($tm['checked_in_at'], 11, 5) ?></span>
+                                    <?php endif; ?>
                                     <button type="button" class="btn btn-link btn-sm p-0 text-primary text-decoration-none" style="font-size:0.75rem;" onclick="showMeetingDetailById(<?= $tm['id'] ?>)">
                                         <?= t('dash_details_participants', 'Rincian & Peserta') ?> &rarr;
                                     </button>
@@ -710,6 +717,12 @@ $unclosedCount           = count($unclosedCreatorMeetings);
                             <select class="form-select" id="bookEndTime" name="end_time" required onchange="checkConflictLive();">
                             </select>
                         </div>
+
+                        <?php if ($check_in_minutes > 0): ?>
+                            <div class="col-12 mt-2">
+                                <small class="text-muted"><i class="ti ti-door-enter me-1"></i><?= html_escape(str_replace('___', (string) $check_in_minutes, t('checkin_form_hint', 'Ruangan dilepas otomatis jika belum ada yang check-in ___ menit setelah rapat mulai.'))) ?></small>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="col-12" id="recurrenceFieldsWrapper">
                             <div class="row g-3 p-2.5 mx-0 bg-light border rounded-3">
@@ -2763,6 +2776,34 @@ $unclosedCount           = count($unclosedCreatorMeetings);
         }
     }
 
+    function checkInMeeting(bookingId) {
+        const formData = new FormData();
+        formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+        formData.append('booking_id', bookingId);
+
+        fetch('<?= site_url("my-bookings/check-in") ?>', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                Swal.fire({
+                    icon: res.success ? 'success' : 'error',
+                    title: res.success ? <?= jt('checkin_btn', 'Check-in') ?> : <?= jt('failed', 'Gagal') ?>,
+                    text: res.message
+                });
+                fetchRealtimeDashboard();
+            })
+            .catch(err => {
+                console.error('Error checking in:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: <?= jt('system_fail', 'Kesalahan Sistem') ?>,
+                    text: <?= jt('failed_connection', 'Gagal terhubung ke server.') ?>
+                });
+            });
+    }
+
     function finishMeetingEarly(bookingId, meetingTitle) {
         var rawNote = '<?= t('ask_finish_early') ?>';
         let useNote = rawNote.replaceAll("_____", escapeHtml(meetingTitle));
@@ -3013,6 +3054,14 @@ $unclosedCount           = count($unclosedCreatorMeetings);
 
                     const branchSpan = tm.branch_name ? `<span class="badge bg-light text-secondary border ms-1" style="font-size:0.625rem;">${escapeHtml(tm.branch_name)}</span>` : '';
 
+                    let checkInHtml = '';
+                    if (tm.can_check_in) {
+                        const until = tm.check_in_until ? ` (${escapeHtml(<?= jt('checkin_before', 'sebelum') ?>)} ${escapeHtml(tm.check_in_until)})` : '';
+                        checkInHtml = `<button type="button" class="btn btn-success btn-sm py-0 px-2 text-nowrap me-auto" style="font-size:0.75rem;" onclick="checkInMeeting(${parseInt(tm.id, 10)})"><i class="ti ti-door-enter me-1"></i>${escapeHtml(<?= jt('checkin_btn', 'Check-in') ?>)}${until}</button>`;
+                    } else if (tm.checked_in_at && !isPast) {
+                        checkInHtml = `<span class="text-success small me-auto" style="font-size:0.725rem;"><i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('checkin_done', 'Sudah check-in') ?>)} ${escapeHtml(tm.checked_in_at.substring(11, 16))}</span>`;
+                    }
+
                     tHtml += `
                         <div class="timeline-stream-item ${streamState}">
                             <span class="timeline-stream-dot"></span>
@@ -3030,7 +3079,8 @@ $unclosedCount           = count($unclosedCreatorMeetings);
                                 </span>
                                 <span><i class="ti ti-user text-secondary me-1"></i>${escapeHtml(tm.host_name)}</span>
                             </div>
-                            <div class="mt-2 text-end">
+                            <div class="mt-2 d-flex justify-content-end align-items-center gap-2">
+                                ${checkInHtml}
                                 <button type="button" class="btn btn-link btn-sm p-0 text-primary text-decoration-none" style="font-size:0.75rem;" onclick="showMeetingDetailById(${tm.id})">
                                     ${escapeHtml(<?= jt('dash_details_participants', 'Rincian & Peserta') ?>)} &rarr;
                                 </button>

@@ -61,6 +61,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('my-bookings/attachment/(:num)', 'BookingController::attachment/$1');
     $routes->get('my-bookings/print/(:num)', 'BookingController::printSlip/$1');
     $routes->post('my-bookings/cancel', 'BookingController::cancel');
+    $routes->post('my-bookings/check-in', 'BookingController::checkIn');
     $routes->post('my-bookings/submit-notulensi', 'DashboardController::submitNotulensi');
     $routes->post('my-bookings/finish', 'DashboardController::finishEarly');
 
