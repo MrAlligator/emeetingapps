@@ -10,6 +10,7 @@ use App\Services\NotificationService;
 class BookingService
 {
     public const MAX_RECURRING_OCCURRENCES = 24;
+    public const MAX_TITLE_LENGTH          = 150; // bookings.title NVARCHAR(150)
 
     protected BookingModel $bookingModel;
     protected RoomModel $roomModel;
@@ -145,6 +146,13 @@ class BookingService
             return [
                 'success' => false,
                 'message' => t('required_all'),
+            ];
+        }
+
+        if (mb_strlen($title) > self::MAX_TITLE_LENGTH) {
+            return [
+                'success' => false,
+                'message' => t('booking_title_too_long', 'Judul rapat maksimal 150 karakter.'),
             ];
         }
 
@@ -351,6 +359,13 @@ class BookingService
             return [
                 'success' => false,
                 'message' => t('required_all'),
+            ];
+        }
+
+        if (mb_strlen($title) > self::MAX_TITLE_LENGTH) {
+            return [
+                'success' => false,
+                'message' => t('booking_title_too_long', 'Judul rapat maksimal 150 karakter.'),
             ];
         }
 
@@ -888,41 +903,5 @@ class BookingService
         }
 
         return null;
-    }
-
-    // --- ALIAS SNAKE_CASE UNTUK KOMPATIBILITAS KODE LAMA ---
-    public function check_availability($roomId, $meetingDate, $startTime, $endTime, $excludeId = null)
-    {
-        return $this->checkAvailability((int)$roomId, (string)$meetingDate, (string)$startTime, (string)$endTime, $excludeId ? (int)$excludeId : null);
-    }
-
-    public function create_booking($userId, $data, $participantIds = [])
-    {
-        return $this->createBooking((int)$userId, (array)$data, (array)$participantIds);
-    }
-
-    public function update_booking($bookingId, $actorUserId, $data, $participantIds = [], $isAdmin = false)
-    {
-        return $this->updateBooking((int)$bookingId, (int)$actorUserId, (array)$data, (array)$participantIds, (bool)$isAdmin);
-    }
-
-    public function cancel_booking($bookingId, $requestingUserId, $reason = '', $isAdmin = false)
-    {
-        return $this->cancelBooking((int)$bookingId, (int)$requestingUserId, (string)$reason, (bool)$isAdmin);
-    }
-
-    public function finish_booking_early($bookingId, $userId, $isAdmin = false)
-    {
-        return $this->finishBookingEarly((int)$bookingId, (int)$userId, (bool)$isAdmin);
-    }
-
-    public function submit_notulensi($bookingId, $notulensi, $userId, $isAdmin = false)
-    {
-        return $this->submitNotulensi((int)$bookingId, (string)$notulensi, (int)$userId, (bool)$isAdmin);
-    }
-
-    public function get_calendar_events($startDate, $endDate, $roomId = null, $branchId = null)
-    {
-        return $this->getCalendarEvents((string)$startDate, (string)$endDate, $roomId ? (int)$roomId : null, $branchId ? (int)$branchId : null);
     }
 }

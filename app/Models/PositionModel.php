@@ -72,26 +72,6 @@ class PositionModel extends Model
     }
 
     /**
-     * Ambil data jabatan berdasarkan ID
-     *
-     * @param int $id
-     * @return array|null
-     */
-    public function getPositionById(int $id): ?array
-    {
-        $pos = $this->find($id);
-        if (!$pos) {
-            return null;
-        }
-
-        $pos['is_active']  = ($pos['is_active'] === true || $pos['is_active'] === 't' || $pos['is_active'] === 'true' || $pos['is_active'] == 1);
-        $pos['level']      = (int) ($pos['level'] ?? 0);
-        $pos['user_count'] = (int) ($pos['user_count'] ?? 0);
-
-        return $pos;
-    }
-
-    /**
      * Simpan data jabatan (Insert baru atau Update)
      *
      * @param array $data

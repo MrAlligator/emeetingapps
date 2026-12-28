@@ -121,28 +121,4 @@ class TaskModel extends Model
             'completed'   => (int) ($row['completed'] ?? 0),
         ];
     }
-
-    /**
-     * Create a new task
-     */
-    public function createTask(array $data)
-    {
-        return $this->insert($data, true);
-    }
-
-    /**
-     * Update task
-     */
-    public function updateTask(int $id, array $data): bool
-    {
-        return (bool) $this->update($id, $data);
-    }
-
-    /**
-     * Delete task
-     */
-    public function deleteTask(int $id): bool
-    {
-        return (bool) $this->delete($id);
-    }
 }

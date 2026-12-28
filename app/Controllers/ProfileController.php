@@ -100,14 +100,7 @@ class ProfileController extends BaseController
             mkdir($uploadPath, 0755, true);
         }
 
-        // Hapus avatar lama jika ada
         $user = $this->userModel->find($userId);
-        if (! empty($user['avatar'])) {
-            $oldFilePath = $uploadPath . basename((string) $user['avatar']);
-            if (file_exists($oldFilePath) && is_file($oldFilePath)) {
-                @unlink($oldFilePath);
-            }
-        }
 
         // Simpan foto baru dengan nama acak aman & ekstensi tervalidasi
         $newFileName = bin2hex(random_bytes(16)) . '.' . $ext;
@@ -117,10 +110,26 @@ class ProfileController extends BaseController
             copy($file->getTempName(), $uploadPath . $newFileName);
         }
 
-        $this->userModel->update($userId, [
+        $saved = is_file($uploadPath . $newFileName) && $this->userModel->update($userId, [
             'avatar'     => $newFileName,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
+        if (! $saved) {
+            @unlink($uploadPath . $newFileName);
+
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => t('profile_upload_failed', 'Gagal mengunggah foto profil.'),
+            ]);
+        }
+
+        // Foto lama baru dihapus setelah foto baru tersimpan
+        if (! empty($user['avatar'])) {
+            $oldFilePath = $uploadPath . basename((string) $user['avatar']);
+            if (is_file($oldFilePath)) {
+                @unlink($oldFilePath);
+            }
+        }
 
         refresh_user_session($userId);
 

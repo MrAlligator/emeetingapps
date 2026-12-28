@@ -88,7 +88,7 @@ class AuthFilter implements FilterInterface
                 ]);
             }
 
-            return redirect()->to(base_url('/'));
+            return redirect()->to(base_url('/'))->withCookies();
         }
     }
 

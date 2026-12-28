@@ -134,7 +134,7 @@ BEGIN
         password_hash NVARCHAR(255) NOT NULL,
         full_name NVARCHAR(100) NOT NULL,
         department NVARCHAR(100) NULL,
-        role INT NOT NULL DEFAULT 3,
+        role INT NOT NULL DEFAULT 2,
         is_active BIT NOT NULL DEFAULT 1,
         created_at DATETIME2 NULL DEFAULT SYSDATETIME(),
         updated_at DATETIME2 NULL DEFAULT SYSDATETIME(),
@@ -150,6 +150,19 @@ BEGIN
         CONSTRAINT UQ_users_username UNIQUE (username),
         CONSTRAINT UQ_users_email UNIQUE (email)
     );
+END
+GO
+
+-- Database lama: role bawaan 3 (Admin HR) diganti 2 (Employee)
+DECLARE @role_default SYSNAME, @sql NVARCHAR(MAX);
+SELECT @role_default = dc.name
+FROM sys.default_constraints dc
+JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+WHERE dc.parent_object_id = OBJECT_ID(N'dbo.users') AND c.name = N'role' AND dc.definition = N'((3))';
+IF @role_default IS NOT NULL
+BEGIN
+    SET @sql = N'ALTER TABLE dbo.users DROP CONSTRAINT ' + QUOTENAME(@role_default) + N'; ALTER TABLE dbo.users ADD DEFAULT 2 FOR role;';
+    EXEC sp_executesql @sql;
 END
 GO
 

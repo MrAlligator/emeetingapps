@@ -448,7 +448,7 @@ class BookingModel extends Model
      * Ambil kunci aplikasi SQL Server untuk seluruh resource. sp_getapplock tidak melempar error saat
      * timeout/deadlock (mengembalikan nilai negatif), sehingga return code wajib diperiksa.
      */
-    private function acquireRoomLocks(\CodeIgniter\Database\BaseConnection $db, array $resources): bool
+    protected function acquireRoomLocks(\CodeIgniter\Database\BaseConnection $db, array $resources): bool
     {
         foreach ($resources as $res) {
             $query = $db->query(
@@ -463,14 +463,6 @@ class BookingModel extends Model
         }
 
         return true;
-    }
-
-    /**
-     * Simpan satu pemesanan rapat baru beserta peserta (dengan transaksi)
-     */
-    public function createBooking(array $payload, array $participantIds = []): array
-    {
-        return $this->createBookingsBatch([$payload], $participantIds);
     }
 
     /**
@@ -761,31 +753,5 @@ class BookingModel extends Model
             $data['end_time'] = $newEndTime;
         }
         return (bool) $this->update($id, $data);
-    }
-
-    // --- Alias snake_case untuk kompatibilitas ---
-    public function find_conflicts(int $roomId, string $meetingDate, string $startTime, string $endTime, ?int $excludeId = null): array
-    {
-        return $this->findConflicts($roomId, $meetingDate, $startTime, $endTime, $excludeId);
-    }
-    public function get_booking_by_id(int $id): ?array
-    {
-        return $this->getBookingById($id);
-    }
-    public function create_booking(array $payload, array $participantIds = []): array
-    {
-        return $this->createBooking($payload, $participantIds);
-    }
-    public function cancel_booking(int $id, string $reason = ''): bool
-    {
-        return $this->cancelBooking($id, $reason);
-    }
-    public function finish_booking(int $id, ?string $newEndTime = null): bool
-    {
-        return $this->finishBooking($id, $newEndTime);
-    }
-    public function submit_notulensi(int $id, string $notulensi, int $userId, ?string $newEndTime = null): bool
-    {
-        return $this->submitNotulensi($id, $notulensi, $userId, $newEndTime);
     }
 }

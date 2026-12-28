@@ -147,10 +147,16 @@ class TaskController extends BaseController
         ];
 
         $taskId = $this->taskModel->insert($insertData);
-        $task   = $this->taskModel->getTaskById((int) $taskId);
+        if (!$taskId) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'  => 'error',
+                'message' => t('task_add_failed', 'Gagal menyimpan tugas.'),
+            ]);
+        }
+        $task = $this->taskModel->getTaskById((int) $taskId);
 
         // Kirim notifikasi ke penanggung jawab tugas
-        if ($taskId && !empty($assignedTo)) {
+        if (!empty($assignedTo)) {
             try {
                 $this->notificationService->notifyTaskAssigned(
                     (int) $taskId,
@@ -226,7 +232,12 @@ class TaskController extends BaseController
             $updateData['completed_at'] = null;
         }
 
-        $this->taskModel->update($taskId, $updateData);
+        if (!$this->taskModel->update($taskId, $updateData)) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'  => 'error',
+                'message' => t('failed_save', 'Gagal menyimpan data.'),
+            ]);
+        }
 
         return $this->response->setJSON([
             'status'  => 'success',

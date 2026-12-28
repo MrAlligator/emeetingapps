@@ -63,26 +63,6 @@ if (! function_exists('jt')) {
     }
 }
 
-if (! function_exists('config_item')) {
-    /**
-     * Returns the specified config item
-     *
-     * @param	string
-     * @return	mixed
-     */
-    function config_item($item)
-    {
-        static $_config;
-
-        if (empty($_config)) {
-            // references cannot be directly assigned to static variables, so we use an array
-            $_config[0] = &get_config();
-        }
-
-        return isset($_config[0][$item]) ? $_config[0][$item] : NULL;
-    }
-}
-
 if (! function_exists('html_escape')) {
     /**
      * Returns HTML escaped variable.

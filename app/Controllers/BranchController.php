@@ -88,7 +88,13 @@ class BranchController extends BaseController
 
         if (!empty($id)) {
             $existing = $this->branchModel->find((int) $id);
-            if ($existing && !can_access_action('delete', 'master/branch')) {
+            if (!$existing) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'status'  => 'error',
+                    'message' => t('data_not_found', 'Data yang dicari tidak ditemukan.'),
+                ]);
+            }
+            if (!can_access_action('delete', 'master/branch')) {
                 $is_active = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
             }
             if (!$is_active) {

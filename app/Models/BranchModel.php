@@ -62,20 +62,6 @@ class BranchModel extends Model
     }
 
     /**
-     * Get single branch by ID
-     */
-    public function getBranchById(int $id): ?array
-    {
-        $branch = $this->find($id);
-        if (!$branch) {
-            return null;
-        }
-
-        $branch['is_active'] = ($branch['is_active'] === true || $branch['is_active'] === 't' || $branch['is_active'] === 'true' || $branch['is_active'] == 1);
-        return $branch;
-    }
-
-    /**
      * Save branch (Create / Update)
      */
     public function saveBranch(array $data, ?int $id = null)

@@ -21,7 +21,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 - **Live branch availability, recurring series, in-place rescheduling, cancellation & early checkout:** Interactive FullCalendar view paired with a real-time per-branch status strip. Organizers (and authorized Admins) can book atomic **recurring meeting series** (Daily, Workdays Mon–Fri, Weekly, Monthly up to 24 sessions / 90 days with deadlock-free sorted `sp_getapplock` validation and a single consolidated invite notification), edit or reschedule individual sessions in place (`/dashboard/update-booking`), cancel a single session or all upcoming sessions in a series (`/my-bookings/cancel`), or trigger early checkout (`finish-early`) to release the room immediately.
 - **Meeting minutes & action-item tracking:** Organizers attach meeting materials, record minutes directly on the booking, and assign post-meeting tasks (`meeting_tasks`) to specific participants with due dates, status tracking, and in-app inbox notifications.
 - **Dynamic Role & Permission Matrix UI (`/master/access`):** Superadmins can create custom roles, rename or delete unused roles, and toggle per-menu permissions (`create`, `read`, `update`, `delete`, `print`) live in the browser without editing SQL. Includes responsive mobile permission chip cards, per-request permission caching, separation of `update` vs. `delete` (activation toggle) across master data, privilege-escalation checks, and anti-lockout guards that prevent Superadmin from revoking its own administrative access.
-- **Bilingual UI (EN / ID):** Complete runtime language switching across views, real-time AJAX polling, SweetAlert dialogs, validation messages, and notifications, backed by an 827-key database translation dictionary (`app_translations`), a JSON-safe `jt()` script helper, and automatic translation cache invalidation on locale switch.
+- **Bilingual UI (EN / ID):** Complete runtime language switching across views, real-time AJAX polling, SweetAlert dialogs, validation messages, and notifications, backed by an 854-key database translation dictionary (`app_translations`), a JSON-safe `jt()` script helper, and automatic translation cache invalidation on locale switch.
 - **Defense-in-depth application security:**
   - **Global session-backed CSRF & input sanitization:** Enforces server-side session CSRF tokens across all state-changing web routes (`POST`, `PUT`, `PATCH`, `DELETE`, exempting stateless Bearer-token `/api/v1/*` endpoints) with an automatic same-origin `X-CSRF-TOKEN` header guard for `fetch()` and jQuery `$.ajax()`, paired with CodeIgniter's `InvalidChars` filter to block null-byte (`\0`) and malformed UTF-8 payloads.
   - **Binary magic-byte upload validation:** Meeting attachments and profile avatars inspect the first 4 KB of file bytes and format signatures (`%PDF-`, ZIP/OOXML, OLE2, image headers) to block disguised executables (`MZ`, `ELF`, shebangs) and embedded PHP payloads, strip SVG script vectors, and store uploads under CSPRNG random hex filenames.
@@ -55,7 +55,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 2. **Initialize the SQL Server database**
    Execute the three SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
-   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 827 EN/ID translations, sample branch/room data, and demo accounts.
+   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 854 EN/ID translations, sample branch/room data, and demo accounts.
    - `03_indexes.sql`: adds lookup indexes (safe to re-run on an existing database).
 
 3. **Configure environment variables**
@@ -63,6 +63,8 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
    cp .env.example .env
    ```
    Open `.env` and fill in your SQL Server credentials (`database.default.username` and `database.default.password`). Set `CI_ENVIRONMENT = development` for local debugging.
+
+   Attachments can be up to 20 MB, so set `upload_max_filesize = 20M` and `post_max_size = 25M` (or higher) in `php.ini`. PHP's defaults (2M / 8M) reject larger files.
 
 4. **Start the local server**
    Point your web server (`Apache` / `IIS` / `Nginx` / `Laragon`) document root to `public/`, or run the built-in CodeIgniter server:

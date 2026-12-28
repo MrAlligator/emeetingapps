@@ -70,23 +70,6 @@ class DivisionModel extends Model
     }
 
     /**
-     * Ambil departemen / divisi berdasarkan ID
-     *
-     * @param int $id
-     * @return array|null
-     */
-    public function getDepartmentById(int $id): ?array
-    {
-        $dept = $this->find($id);
-        if (!$dept) {
-            return null;
-        }
-
-        $dept['is_active'] = ($dept['is_active'] === true || $dept['is_active'] === 't' || $dept['is_active'] === 'true' || $dept['is_active'] == 1);
-        return $dept;
-    }
-
-    /**
      * Simpan data departemen / divisi (Insert baru atau Update)
      *
      * @param array $data

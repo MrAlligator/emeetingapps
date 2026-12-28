@@ -743,7 +743,7 @@ $unclosedCount           = count($unclosedCreatorMeetings);
 
                         <div class="col-12">
                             <label for="bookTitle" class="form-label small fw-semibold"><?= t('form_meeting_title') ?> <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="bookTitle" name="title" required>
+                            <input type="text" class="form-control" id="bookTitle" name="title" maxlength="150" required>
                         </div>
 
                         <div class="col-12">

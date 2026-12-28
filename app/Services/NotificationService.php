@@ -27,6 +27,28 @@ class NotificationService
     }
 
     /**
+     * Kirim satu isi notifikasi yang sama ke banyak pengguna (ID duplikat diabaikan)
+     */
+    private function sendToUsers(array $userIds, array $content): int
+    {
+        $now  = date('Y-m-d H:i:s');
+        $rows = [];
+        foreach (array_unique(array_filter(array_map('intval', $userIds))) as $uid) {
+            $rows[] = ['user_id' => $uid] + $content + [
+                'is_read'    => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if (!empty($rows)) {
+            $this->storeAndMail($rows);
+        }
+
+        return count($rows);
+    }
+
+    /**
      * Kirim notifikasi undangan rapat ke seluruh partisipan
      */
     public function notifyMeetingInvite(int $bookingId, array $participantUserIds, array $bookingData): int
@@ -35,7 +57,6 @@ class NotificationService
             return 0;
         }
 
-        $now = date('Y-m-d H:i:s');
         $title = t('notif_invite_title_prefix', 'Undangan Rapat:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat Baru'));
         $message = sprintf(
             t('notif_invite_body_tpl', 'Anda diundang ke rapat "%s" pada %s jam %s di %s.'),
@@ -55,30 +76,14 @@ class NotificationService
 
         $actionUrl = '/dashboard?booking_id=' . $bookingId;
 
-        $rows = [];
-        // Pastikan tidak ada ID duplikat
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'meeting_invite',
-                'title'        => $title,
-                'message'      => $message,
-                'reference_id' => $bookingId,
-                'action_url'   => $actionUrl,
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($participantUserIds, [
+            'type'         => 'meeting_invite',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $bookingId,
+            'action_url'   => $actionUrl,
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**
@@ -90,7 +95,6 @@ class NotificationService
             return 0;
         }
 
-        $now   = date('Y-m-d H:i:s');
         $count = (int) ($seriesData['occurrence_count'] ?? 2);
         $title = t('notif_recurring_title_prefix', 'Undangan Rapat Rutin:') . ' ' . ($seriesData['title'] ?? t('dash_create_meeting', 'Rapat Baru'));
         $message = sprintf(
@@ -116,29 +120,14 @@ class NotificationService
 
         $actionUrl = '/dashboard?booking_id=' . $firstBookingId;
 
-        $rows = [];
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'meeting_invite',
-                'title'        => $title,
-                'message'      => $message,
-                'reference_id' => $firstBookingId,
-                'action_url'   => $actionUrl,
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($participantUserIds, [
+            'type'         => 'meeting_invite',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $firstBookingId,
+            'action_url'   => $actionUrl,
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**
@@ -150,7 +139,6 @@ class NotificationService
             return 0;
         }
 
-        $now = date('Y-m-d H:i:s');
         $title = t('notif_update_title_prefix', 'Perubahan Jadwal Rapat:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat'));
         $message = sprintf(
             t('notif_update_body_tpl', 'Jadwal rapat "%s" diperbarui menjadi %s jam %s - %s di %s.'),
@@ -171,29 +159,14 @@ class NotificationService
 
         $actionUrl = '/dashboard?booking_id=' . $bookingId;
 
-        $rows = [];
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'meeting_updated',
-                'title'        => $title,
-                'message'      => $message,
-                'reference_id' => $bookingId,
-                'action_url'   => $actionUrl,
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($participantUserIds, [
+            'type'         => 'meeting_updated',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $bookingId,
+            'action_url'   => $actionUrl,
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**
@@ -205,7 +178,6 @@ class NotificationService
             return 0;
         }
 
-        $now   = date('Y-m-d H:i:s');
         $title = t('notif_removed_title_prefix', 'Undangan Rapat Dicabut:') . ' ' . ($bookingData['title'] ?? t('dash_create_meeting', 'Rapat'));
         $message = sprintf(
             t('notif_removed_body_tpl', 'Anda tidak lagi terdaftar sebagai peserta pada rapat "%s" tanggal %s.'),
@@ -221,29 +193,14 @@ class NotificationService
             'end_time'      => substr($bookingData['end_time'] ?? '00:00', 0, 5),
         ], JSON_UNESCAPED_UNICODE);
 
-        $rows = [];
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $removedUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'meeting_cancelled',
-                'title'        => $title,
-                'message'      => $message,
-                'reference_id' => $bookingId,
-                'action_url'   => '/dashboard',
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($removedUserIds, [
+            'type'         => 'meeting_cancelled',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $bookingId,
+            'action_url'   => '/dashboard',
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**
@@ -255,7 +212,6 @@ class NotificationService
             return 0;
         }
 
-        $now = date('Y-m-d H:i:s');
         $notifTitle = t('notif_cancel_title_prefix', 'Rapat Dibatalkan:') . ' ' . $title;
         $message = sprintf(t('notif_cancel_body_tpl', 'Rapat "%s" telah dibatalkan.'), $title);
         if (!empty($reason)) {
@@ -267,29 +223,14 @@ class NotificationService
             'reason'        => $reason,
         ], JSON_UNESCAPED_UNICODE);
 
-        $rows = [];
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'meeting_cancelled',
-                'title'        => $notifTitle,
-                'message'      => $message,
-                'reference_id' => $bookingId,
-                'action_url'   => '/dashboard',
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($participantUserIds, [
+            'type'         => 'meeting_cancelled',
+            'title'        => $notifTitle,
+            'message'      => $message,
+            'reference_id' => $bookingId,
+            'action_url'   => '/dashboard',
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**
@@ -399,7 +340,6 @@ class NotificationService
             return 0;
         }
 
-        $now = date('Y-m-d H:i:s');
         $title = t('notif_minutes_title_prefix', 'Notulensi Diterbitkan:') . ' ' . $meetingTitle;
         $message = sprintf(t('notif_minutes_body_tpl', 'Hasil dan notulensi untuk rapat "%s" telah resmi diterbitkan.'), $meetingTitle);
 
@@ -410,29 +350,14 @@ class NotificationService
 
         $actionUrl = '/dashboard?booking_id=' . $bookingId;
 
-        $rows = [];
-        $uniqueUserIds = array_unique(array_filter(array_map('intval', $participantUserIds)));
-        foreach ($uniqueUserIds as $uid) {
-            $rows[] = [
-                'user_id'      => $uid,
-                'type'         => 'notulensi_published',
-                'title'        => $title,
-                'message'      => $message,
-                'reference_id' => $bookingId,
-                'action_url'   => $actionUrl,
-                'metadata'     => $metadata,
-                'is_read'      => false,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
-
-        if (!empty($rows)) {
-            $this->storeAndMail($rows);
-            return count($rows);
-        }
-
-        return 0;
+        return $this->sendToUsers($participantUserIds, [
+            'type'         => 'notulensi_published',
+            'title'        => $title,
+            'message'      => $message,
+            'reference_id' => $bookingId,
+            'action_url'   => $actionUrl,
+            'metadata'     => $metadata,
+        ]);
     }
 
     /**

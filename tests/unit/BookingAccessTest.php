@@ -53,6 +53,15 @@ final class BookingAccessTest extends CIUnitTestCase
         $this->assertSame('invalid_time', $validate('2099-01-05', '09:00:00', '25:00:00'));
     }
 
+    public function testTitleLongerThanDatabaseColumnIsRejected(): void
+    {
+        $result = (new BookingService())->createBooking(10, [
+            'room_id' => 1, 'title' => str_repeat('a', 151), 'meeting_date' => '2099-01-05', 'start_time' => '09:00', 'end_time' => '10:00',
+        ]);
+
+        $this->assertSame('Judul rapat maksimal 150 karakter.', $result['message']);
+    }
+
     public function testThrottlerPeekDoesNotConsumeQuotaButBlocksWhenEmpty(): void
     {
         $throttler = service('throttler');

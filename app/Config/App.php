@@ -26,7 +26,10 @@ class App extends BaseConfig
         $envBaseURL = env('app.baseURL');
         if (empty($envBaseURL) && isset($_SERVER['HTTP_HOST'])) {
             $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-            $this->baseURL = $protocol . $_SERVER['HTTP_HOST'] . '/e-meeting/';
+            // Folder instalasi mengikuti lokasi index.php; '/public' disembunyikan oleh .htaccess di root proyek
+            $folder = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+            $folder = preg_replace('#/public$#', '', $folder);
+            $this->baseURL = $protocol . $_SERVER['HTTP_HOST'] . $folder . '/';
         }
     }
 

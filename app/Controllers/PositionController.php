@@ -86,7 +86,13 @@ class PositionController extends BaseController
 
         if (!empty($id)) {
             $existing = $this->positionModel->find((int) $id);
-            if ($existing && !can_access_action('delete', 'master/position')) {
+            if (!$existing) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'status'  => 'error',
+                    'message' => t('data_not_found', 'Data yang dicari tidak ditemukan.'),
+                ]);
+            }
+            if (!can_access_action('delete', 'master/position')) {
                 $isActive = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
             }
             if (!$isActive) {

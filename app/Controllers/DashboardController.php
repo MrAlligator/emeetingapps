@@ -150,13 +150,19 @@ class DashboardController extends BaseController
      */
     public function events()
     {
+        if (!can_access_action('read', 'dashboard')) {
+            return $this->show403(t('error_403_note'));
+        }
+
         $start     = $this->request->getGet('start');
         $end       = $this->request->getGet('end');
         $room_id   = $this->request->getGet('room_id');
         $branch_id = $this->request->getGet('branch_id');
 
-        $start_date = !empty($start) ? substr($start, 0, 10) : date('Y-m-d');
-        $end_date   = !empty($end) ? substr($end, 0, 10) : date('Y-m-d', strtotime('+30 days'));
+        $startTs    = is_string($start) ? strtotime(substr($start, 0, 10)) : false;
+        $endTs      = is_string($end) ? strtotime(substr($end, 0, 10)) : false;
+        $start_date = date('Y-m-d', $startTs ?: time());
+        $end_date   = date('Y-m-d', $endTs ?: strtotime('+30 days'));
 
         $branch_filter = (!empty($branch_id) && is_numeric($branch_id)) ? (int)$branch_id : null;
         $room_filter   = (!empty($room_id) && is_numeric($room_id)) ? (int)$room_id : null;
@@ -170,6 +176,10 @@ class DashboardController extends BaseController
      */
     public function realtimeStatus()
     {
+        if (!can_access_action('read', 'dashboard')) {
+            return $this->show403(t('error_403_note'));
+        }
+
         $branch_id = $this->request->getGet('branch_id');
         $branch_filter = (!empty($branch_id) && is_numeric($branch_id)) ? (int)$branch_id : null;
 
@@ -449,11 +459,22 @@ class DashboardController extends BaseController
     private function handleBookingAttachmentUpload(): array
     {
         $file = $this->request->getFile('attachment_file');
-        if (!$file || !$file->isValid() || $file->hasMoved()) {
+        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
             return [
                 'attachment_file' => null,
                 'attachment_name' => null,
                 'error_response'  => null,
+            ];
+        }
+
+        if (!$file->isValid() || $file->hasMoved()) {
+            return [
+                'attachment_file' => null,
+                'attachment_name' => null,
+                'error_response'  => $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => t('upload_failed') . ' ' . $file->getErrorString(),
+                ]),
             ];
         }
 

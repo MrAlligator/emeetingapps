@@ -23,6 +23,12 @@ class AuthenticateController extends BaseController
             return redirect()->to(base_url('dashboard'));
         }
 
+        // Token "ingat saya" diverifikasi oleh AuthFilter di dashboard; bila tidak valid, cookie dihapus di sana
+        helper('cookie');
+        if (get_cookie('remember_token')) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
         return view('authenticate/index', $this->getPublicRoomStatusData());
     }
 
@@ -204,9 +210,9 @@ class AuthenticateController extends BaseController
             $this->tokenModel->insertToken($userdata['id'], $hashedToken, $userAgent, $expiresAt);
 
             $isSecure = $this->request->isSecure();
-            set_cookie('remember_token', $rawToken, 3600 * 24 * 30, '', '', '', $isSecure, true);
+            set_cookie('remember_token', $rawToken, 3600 * 24 * 30, '', '/', '', $isSecure, true);
         }
-        return redirect()->to(base_url('dashboard'));
+        return redirect()->to(base_url('dashboard'))->withCookies();
     }
 
     public function logout()
@@ -218,6 +224,6 @@ class AuthenticateController extends BaseController
             delete_cookie('remember_token');
         }
         session()->destroy();
-        return redirect()->to(base_url('/'));
+        return redirect()->to(base_url('/'))->withCookies();
     }
 }

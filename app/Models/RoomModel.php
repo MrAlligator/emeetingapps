@@ -99,45 +99,6 @@ class RoomModel extends Model
     }
 
     /**
-     * Ambil satu data ruangan berdasarkan ID beserta info cabang dan fasilitas
-     *
-     * @param int $id
-     * @return array|null
-     */
-    public function getRoomById(int $id): ?array
-    {
-        $room = $this->select('rooms.*, b.name AS branch_name, b.code AS branch_code, b.city AS branch_city')
-            ->join('branches b', 'b.id = rooms.branch_id', 'left')
-            ->where('rooms.id', $id)
-            ->first();
-
-        if (!$room) {
-            return null;
-        }
-
-        $room['is_active'] = ($room['is_active'] === true || $room['is_active'] === 't' || $room['is_active'] === 'true' || $room['is_active'] == 1);
-
-        $room['facilities'] = $this->getFacilitiesByRoomId($id);
-
-        return $room;
-    }
-
-    /**
-     * Ambil daftar fasilitas untuk suatu ruangan
-     *
-     * @param int $roomId
-     * @return array
-     */
-    public function getFacilitiesByRoomId(int $roomId): array
-    {
-        return $this->db->table('room_facilities')
-            ->where('room_id', $roomId)
-            ->orderBy('id', 'ASC')
-            ->get()
-            ->getResultArray();
-    }
-
-    /**
      * Insert ruangan baru dan fasilitas terkait secara transaksional
      *
      * @param array $data

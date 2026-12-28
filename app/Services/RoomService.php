@@ -3,17 +3,14 @@
 namespace App\Services;
 
 use App\Models\RoomModel;
-use App\Models\BranchModel;
 
 class RoomService
 {
     protected RoomModel $roomModel;
-    protected BranchModel $branchModel;
 
     public function __construct()
     {
-        $this->roomModel   = new RoomModel();
-        $this->branchModel = new BranchModel();
+        $this->roomModel = new RoomModel();
     }
 
     public function getRooms(bool $activeOnly = true, ?int $branchId = null): array
@@ -31,25 +28,9 @@ class RoomService
         return $builder->findAll();
     }
 
-    public function getBranches(bool $activeOnly = true): array
-    {
-        $builder = $this->branchModel;
-
-        if ($activeOnly) {
-            $builder->where('is_active', true);
-        }
-
-        return $builder->findAll();
-    }
-
-    public function getRoom(int $id): ?array
-    {
-        return $this->roomModel->find($id);
-    }
-
     public function createRoom(array $data, array $facilities = []): array
     {
-        if (empty($data['name']) || empty($data['code']) || empty($data['floor'])) {
+        if (trim($data['name'] ?? '') === '' || trim($data['code'] ?? '') === '' || trim($data['floor'] ?? '') === '') {
             return [
                 'success' => false,
                 'message' => t('room_required_fields', 'Nama ruangan, kode, dan lantai wajib diisi.'),
@@ -139,6 +120,13 @@ class RoomService
             'color_code'  => !empty($data['color_code']) ? trim($data['color_code']) : $room['color_code'],
             'is_active'   => $newIsActive,
         ];
+
+        if ($roomData['name'] === '' || $roomData['floor'] === '') {
+            return [
+                'success' => false,
+                'message' => t('room_required_fields', 'Nama ruangan, kode, dan lantai wajib diisi.'),
+            ];
+        }
 
         $updated = $this->roomModel->updateRoom($id, $roomData, $facilities);
 
