@@ -1,6 +1,7 @@
 # E-Meeting Enterprise Portal
 
-**Documentation:** **Technical Overview (EN)** · [Operational User Guide (ID)](USER_GUIDE.md)
+**Documentation:** **Technical Overview (EN)** · [Operational User Guide (ID)](USER_GUIDE.md)  
+**Live Demo:** [mralligator.github.io/emeetingapps-demo](https://mralligator.github.io/emeetingapps-demo/)
 
 An internal multi-branch meeting room reservation, dynamic RBAC, and action-item tracking portal built with PHP 8.2, CodeIgniter 4, and Microsoft SQL Server.
 
