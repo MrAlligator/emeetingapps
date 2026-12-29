@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($feature_title ?? 'Enterprise Feature') ?> - Portfolio Demo Edition</title>
     <link rel="stylesheet" crossorigin href="<?= base_url('assets/css/main.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <style>
         body {
             min-height: 100vh;

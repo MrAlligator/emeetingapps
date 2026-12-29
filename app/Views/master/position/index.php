@@ -249,7 +249,7 @@
                 {
                     data: 'is_active',
                     render: function(data) {
-                        const isActive = (data === 't' || data === true || data === 1 || data === '1');
+                        const isActive = (data == 1);
                         if (isActive) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.75rem;">
                                 <i class="ti ti-check me-1"></i><?= t('status_active', 'Aktif') ?>
@@ -268,7 +268,7 @@
                     render: function(data, type, row) {
                         const canUpdate = <?= can_access_action('update', 'master/position') ? 'true' : 'false' ?>;
                         const canDelete = <?= can_access_action('delete', 'master/position') ? 'true' : 'false' ?>;
-                        const isActive = (row.is_active === 't' || row.is_active === true || row.is_active === 1 || row.is_active === '1');
+                        const isActive = (row.is_active == 1);
                         const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -341,7 +341,7 @@
         const visibleItems = allFilteredPositions.slice(0, mobilePositionLimit);
         let html = '';
         visibleItems.forEach(p => {
-            const isActive = (p.is_active === 't' || p.is_active === true || p.is_active === 1 || p.is_active === '1');
+            const isActive = (p.is_active == 1);
             const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -428,7 +428,7 @@
         document.getElementById('posName').value = rowData.name || '';
         document.getElementById('posLevel').value = rowData.level || 1;
         document.getElementById('posDesc').value = rowData.description || '';
-        document.getElementById('posActive').checked = (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        document.getElementById('posActive').checked = (rowData.is_active == 1);
         document.getElementById('positionModalLabel').textContent = <?= jt('position_edit_title', 'Ubah Jabatan') ?>;
 
         const modal = new bootstrap.Modal(document.getElementById('positionModal'));
@@ -497,7 +497,7 @@
 
     function togglePosStatus(id) {
         const rowData = positionsTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
-        const isActive = rowData && (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        const isActive = rowData && (rowData.is_active == 1);
         const actionText = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
         const confirmTpl = <?= jt('confirm_position', 'Konfirmasi _____ Jabatan?') ?>;
 

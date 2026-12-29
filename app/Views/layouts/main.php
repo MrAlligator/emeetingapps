@@ -11,15 +11,14 @@
     <link rel="manifest" href="<?= base_url('assets/site.webmanifest') ?>">
 
     <link rel="stylesheet" crossorigin href="<?= base_url('assets/css/main.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="<?= base_url('assets/lib/dataTables.bootstrap5.min.css') ?>">
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+    <script src="<?= base_url('assets/lib/jquery.min.js') ?>"></script>
+    <script src="<?= base_url('assets/lib/bootstrap.bundle.min.js') ?>"></script>
+    <script src="<?= base_url('assets/lib/jquery.dataTables.min.js') ?>"></script>
+    <script src="<?= base_url('assets/lib/dataTables.bootstrap5.min.js') ?>"></script>
+    <script src="<?= base_url('assets/lib/fullcalendar.min.js') ?>"></script>
+    <script src="<?= base_url('assets/lib/sweetalert2.all.min.js') ?>"></script>
     <script>
         // Global Same-Origin CSRF Header Protection for fetch() and jQuery $.ajax()
         window.CSRF_HEADER = <?= json_encode(csrf_header(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;

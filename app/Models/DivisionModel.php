@@ -62,7 +62,7 @@ class DivisionModel extends Model
         $departments = $builder->findAll();
 
         foreach ($departments as &$d) {
-            $d['is_active']  = ($d['is_active'] === true || $d['is_active'] === 't' || $d['is_active'] === 'true' || $d['is_active'] == 1);
+            $d['is_active']  = (bool) $d['is_active'];
             $d['user_count'] = (int) ($d['user_count'] ?? 0);
         }
 
@@ -79,7 +79,7 @@ class DivisionModel extends Model
     public function saveDepartment(array $data, ?int $id = null): int|false
     {
         if (isset($data['is_active'])) {
-            $data['is_active'] = ($data['is_active'] === true || $data['is_active'] === 't' || $data['is_active'] === 'true' || $data['is_active'] == 1);
+            $data['is_active'] = (bool) $data['is_active'];
         }
 
         if (!empty($id)) {
@@ -110,7 +110,7 @@ class DivisionModel extends Model
             return false;
         }
 
-        $currentStatus = ($dept['is_active'] === true || $dept['is_active'] === 't' || $dept['is_active'] === 'true' || $dept['is_active'] == 1);
+        $currentStatus = (bool) $dept['is_active'];
         $newStatus     = !$currentStatus;
 
         return (bool) $this->update($id, ['is_active' => $newStatus]);

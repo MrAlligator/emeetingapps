@@ -6,6 +6,8 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bookings_room_date' AND object_id = OBJECT_ID(N'dbo.bookings'))
     CREATE NONCLUSTERED INDEX IX_bookings_room_date ON dbo.bookings (room_id, meeting_date) INCLUDE (start_time, end_time, status);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bookings_date' AND object_id = OBJECT_ID(N'dbo.bookings'))
+    CREATE NONCLUSTERED INDEX IX_bookings_date ON dbo.bookings (meeting_date, status) INCLUDE (room_id, start_time, end_time);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bookings_user' AND object_id = OBJECT_ID(N'dbo.bookings'))
     CREATE NONCLUSTERED INDEX IX_bookings_user ON dbo.bookings (user_id, meeting_date);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_booking_participants_booking' AND object_id = OBJECT_ID(N'dbo.booking_participants'))

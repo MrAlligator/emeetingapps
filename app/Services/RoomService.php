@@ -153,7 +153,7 @@ class RoomService
             ];
         }
 
-        $isCurrentlyActive = ($room['is_active'] === true || $room['is_active'] === 't' || $room['is_active'] === 'true' || $room['is_active'] == 1);
+        $isCurrentlyActive = (bool) $room['is_active'];
         if ($isCurrentlyActive && ($err = $this->activeBookingError($id))) {
             return [
                 'success' => false,

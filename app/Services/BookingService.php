@@ -406,8 +406,8 @@ class BookingService
                 : null,
         ];
 
-        // Check-in hanya berlaku untuk ruangan dan jam mulai yang dipakai saat check-in
-        if ($roomChanged || (string) $booking['meeting_date'] !== $meetingDate || substr((string) $booking['start_time'], 0, 5) !== substr($startTime, 0, 5)) {
+        // Check-in berlaku untuk jam mulai saat itu. Pindah ruangan tidak menghapusnya, agar rapat yang berjalan tidak dilepas
+        if ((string) $booking['meeting_date'] !== $meetingDate || substr((string) $booking['start_time'], 0, 5) !== substr($startTime, 0, 5)) {
             $updatePayload['checked_in_at'] = null;
             $updatePayload['checked_in_by'] = null;
         }

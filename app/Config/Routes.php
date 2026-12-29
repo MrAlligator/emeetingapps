@@ -141,6 +141,7 @@ $routes->group('api/v1', static function ($routes) {
         $routes->get('meetings/attachment/(:num)', 'Api\V1\MeetingApiController::attachment/$1');
         $routes->post('meetings/check-slot', 'Api\V1\MeetingApiController::checkSlot');
         $routes->post('meetings/book', 'Api\V1\MeetingApiController::book');
+        $routes->post('meetings/check-in', 'Api\V1\MeetingApiController::checkIn');
         $routes->post('meetings/finish-early', 'Api\V1\MeetingApiController::finishEarly');
         $routes->post('meetings/submit-notulensi', 'Api\V1\MeetingApiController::submitNotulensi');
 

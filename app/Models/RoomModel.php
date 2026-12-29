@@ -92,7 +92,7 @@ class RoomModel extends Model
 
         foreach ($rooms as &$room) {
             $room['facilities'] = $groupedFacilities[$room['id']] ?? [];
-            $room['is_active']  = ($room['is_active'] === true || $room['is_active'] === 't' || $room['is_active'] === 'true' || $room['is_active'] == 1);
+            $room['is_active']  = (bool) $room['is_active'];
         }
 
         return $rooms;
@@ -110,7 +110,7 @@ class RoomModel extends Model
         $this->db->transStart();
 
         if (isset($data['is_active'])) {
-            $data['is_active'] = ($data['is_active'] === true || $data['is_active'] === 't' || $data['is_active'] === 'true' || $data['is_active'] == 1);
+            $data['is_active'] = (bool) $data['is_active'];
         }
         if (isset($data['branch_id'])) {
             $data['branch_id'] = !empty($data['branch_id']) ? (int) $data['branch_id'] : null;
@@ -159,7 +159,7 @@ class RoomModel extends Model
         $this->db->transStart();
 
         if (isset($data['is_active'])) {
-            $data['is_active'] = ($data['is_active'] === true || $data['is_active'] === 't' || $data['is_active'] === 'true' || $data['is_active'] == 1);
+            $data['is_active'] = (bool) $data['is_active'];
         }
         if (isset($data['branch_id'])) {
             $data['branch_id'] = !empty($data['branch_id']) ? (int) $data['branch_id'] : null;
@@ -207,7 +207,7 @@ class RoomModel extends Model
             return false;
         }
 
-        $currentActive = ($room['is_active'] === true || $room['is_active'] === 't' || $room['is_active'] === 'true' || $room['is_active'] == 1);
+        $currentActive = (bool) $room['is_active'];
         $newStatus     = !$currentActive;
 
         return (bool) $this->update($id, ['is_active' => $newStatus]);

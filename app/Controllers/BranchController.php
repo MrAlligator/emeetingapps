@@ -95,7 +95,7 @@ class BranchController extends BaseController
                 ]);
             }
             if (!can_access_action('delete', 'master/branch')) {
-                $is_active = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+                $is_active = (bool) $existing['is_active'];
             }
             if (!$is_active) {
                 if ($err = $this->activeUsageError((int) $id)) {
@@ -147,7 +147,7 @@ class BranchController extends BaseController
         }
 
         $branch = $this->branchModel->find((int) $id);
-        $isCurrentlyActive = $branch && ($branch['is_active'] === true || $branch['is_active'] === 't' || $branch['is_active'] === 'true' || $branch['is_active'] == 1);
+        $isCurrentlyActive = $branch && (bool) $branch['is_active'];
         if ($isCurrentlyActive && ($err = $this->activeUsageError((int) $id))) {
             return $this->response->setStatusCode(409)->setJSON([
                 'status'  => 'error',

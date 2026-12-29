@@ -86,7 +86,7 @@ class DivisionController extends BaseController
                 ]);
             }
             if (!can_access_action('delete', 'master/division')) {
-                $isActive = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+                $isActive = (bool) $existing['is_active'];
             }
             if (!$isActive) {
                 if ($err = $this->activeUsageError((int) $id)) {
@@ -137,7 +137,7 @@ class DivisionController extends BaseController
         }
 
         $dept = $this->divisionModel->find((int) $id);
-        $isCurrentlyActive = $dept && ($dept['is_active'] === true || $dept['is_active'] === 't' || $dept['is_active'] === 'true' || $dept['is_active'] == 1);
+        $isCurrentlyActive = $dept && (bool) $dept['is_active'];
         if ($isCurrentlyActive && ($err = $this->activeUsageError((int) $id))) {
             return $this->response->setStatusCode(409)->setJSON([
                 'status'  => 'error',

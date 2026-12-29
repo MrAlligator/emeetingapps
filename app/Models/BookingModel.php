@@ -198,7 +198,7 @@ class BookingModel extends Model
                 bookings.start_time, bookings.end_time, bookings.status, bookings.cancelled_at, bookings.cancel_reason,
                 bookings.notulensi, bookings.notulensi_submitted_at,
                 bookings.things_to_bring, bookings.attachment_file, bookings.attachment_name,
-                bookings.recurrence_group_id, bookings.recurrence_rule,
+                bookings.recurrence_group_id, bookings.recurrence_rule, bookings.checked_in_at,
                 r.name AS room_name, r.floor, r.color_code, r.branch_id,
                 br.name AS branch_name, br.city AS branch_city,
                 u.id AS host_id, u.full_name AS host_name, u.department AS host_department,

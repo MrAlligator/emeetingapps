@@ -18,7 +18,7 @@ $availableRooms = (int) ($available_room_count ?? 0);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="<?= base_url('assets/site.webmanifest') ?>">
-    <script type="module" crossorigin src="<?= base_url('assets/js/main.js') ?>"></script>
+    <script defer src="<?= base_url('assets/lib/bootstrap.bundle.min.js') ?>"></script>
     <link rel="stylesheet" crossorigin href="<?= base_url('assets/css/main.css') ?>">
     <style>
         :root {

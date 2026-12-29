@@ -231,7 +231,7 @@
                 {
                     data: 'is_active',
                     render: function(data) {
-                        const isActive = (data === 't' || data === true || data === 1 || data === '1');
+                        const isActive = (data == 1);
                         if (isActive) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.75rem;">
                                 <i class="ti ti-check me-1"></i><?= t('status_active', 'Aktif') ?>
@@ -250,7 +250,7 @@
                     render: function(data, type, row) {
                         const canUpdate = <?= can_access_action('update', 'master/division') ? 'true' : 'false' ?>;
                         const canDelete = <?= can_access_action('delete', 'master/division') ? 'true' : 'false' ?>;
-                        const isActive = (row.is_active === 't' || row.is_active === true || row.is_active === 1 || row.is_active === '1');
+                        const isActive = (row.is_active == 1);
                         const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= t('btn_activate') ?>';
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -323,7 +323,7 @@
         const visibleItems = allFilteredDivisions.slice(0, mobileDivisionLimit);
         let html = '';
         visibleItems.forEach(d => {
-            const isActive = (d.is_active === 't' || d.is_active === true || d.is_active === 1 || d.is_active === '1');
+            const isActive = (d.is_active == 1);
             const toggleTitle = isActive ? '<?= t('btn_deactivate') ?>' : '<?= t('btn_activate') ?>';
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -402,7 +402,7 @@
         document.getElementById('deptCode').value = rowData.code || '';
         document.getElementById('deptName').value = rowData.name || '';
         document.getElementById('deptDesc').value = rowData.description || '';
-        document.getElementById('deptActive').checked = (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        document.getElementById('deptActive').checked = (rowData.is_active == 1);
         document.getElementById('deptModalLabel').textContent = <?= jt('division_edit_title', 'Ubah Divisi') ?>;
 
         const modal = new bootstrap.Modal(document.getElementById('deptModal'));
@@ -471,7 +471,7 @@
 
     function toggleDeptStatus(id) {
         const rowData = departmentsTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
-        const isActive = rowData && (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        const isActive = rowData && (rowData.is_active == 1);
         const actionText = isActive ? '<?= t('btn_deactivate') ?>' : '<?= t('btn_activate') ?>';
         let rawTitle = '<?= t('confirm_division') ?>';
         let useTitle = rawTitle.replace('_____', actionText);

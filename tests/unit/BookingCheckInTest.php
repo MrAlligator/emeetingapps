@@ -137,7 +137,7 @@ final class BookingCheckInTest extends CIUnitTestCase
         }
     }
 
-    public function testMovingTheMeetingClearsCheckIn(): void
+    public function testOnlyANewStartClearsCheckIn(): void
     {
         $day     = date('Y-m-d', strtotime('+2 days'));
         $booking = [
@@ -161,13 +161,14 @@ final class BookingCheckInTest extends CIUnitTestCase
 
         $form = ['room_id' => 1, 'title' => 'Rapat', 'meeting_date' => $day, 'start_time' => '09:00', 'end_time' => '10:30'];
         $service->updateBooking(1, 10, $form);
-        foreach ([['start_time' => '09:30'], ['room_id' => 2], ['meeting_date' => date('Y-m-d', strtotime('+3 days'))]] as $change) {
+        foreach ([['room_id' => 2], ['start_time' => '09:30'], ['meeting_date' => date('Y-m-d', strtotime('+3 days'))]] as $change) {
             $service->updateBooking(1, 10, $change + $form);
         }
 
         $this->assertCount(4, $payloads);
         $this->assertArrayNotHasKey('checked_in_at', $payloads[0], 'memperpanjang rapat tidak menghapus check-in');
-        foreach (array_slice($payloads, 1) as $payload) {
+        $this->assertArrayNotHasKey('checked_in_at', $payloads[1], 'pindah ruangan tidak menghapus check-in');
+        foreach (array_slice($payloads, 2) as $payload) {
             $this->assertArrayHasKey('checked_in_at', $payload);
             $this->assertNull($payload['checked_in_at']);
         }

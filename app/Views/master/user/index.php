@@ -416,7 +416,7 @@
                 {
                     data: 'is_active',
                     render: function(data) {
-                        const isActive = (data === true || data === 't' || data === 1 || data === '1');
+                        const isActive = (data == 1);
                         if (isActive) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.7rem;">
                                 <i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('status_active', 'Aktif') ?>)}
@@ -436,7 +436,7 @@
                         const targetIsSuper = (parseInt(row.role, 10) === 1);
                         const allowUpdate = canUpdateUser && (actorIsSuperadmin || !targetIsSuper);
                         const allowDelete = canDeleteUser && (actorIsSuperadmin || !targetIsSuper);
-                        const isActive = (row.is_active === true || row.is_active === 't' || row.is_active === 1 || row.is_active === '1');
+                        const isActive = (row.is_active == 1);
                         const toggleTitle = isActive ? <?= jt('btn_deactivate', 'Nonaktifkan') ?> : <?= jt('btn_activate', 'Aktifkan') ?>;
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -519,7 +519,7 @@
                 avatarHtml = `<div class="avatar avatar-sm rounded-circle overflow-hidden flex-shrink-0 border" style="width: 38px; height: 38px;"><img src="<?= base_url('uploads/avatars/') ?>${encodeURIComponent(row.avatar)}" class="w-100 h-100 object-fit-cover"></div>`;
             }
 
-            const isActive = (row.is_active === true || row.is_active === 't' || row.is_active === 1 || row.is_active === '1');
+            const isActive = (row.is_active == 1);
             const statusBadge = isActive ?
                 `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.7rem;"><i class="ti ti-check me-1"></i>${escapeHtml(<?= jt('status_active', 'Aktif') ?>)}</span>` :
                 `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.7rem;"><i class="ti ti-x me-1"></i>${escapeHtml(<?= jt('status_inactive', 'Nonaktif') ?>)}</span>`;
@@ -650,7 +650,7 @@
 
         document.getElementById('userRole').value = String(rowData.role || 2);
 
-        document.getElementById('userActive').checked = (rowData.is_active === true || rowData.is_active === 't' || rowData.is_active === 1 || rowData.is_active === '1');
+        document.getElementById('userActive').checked = (rowData.is_active == 1);
         document.getElementById('userModalLabel').textContent = '<?= t('users_edit_title') ?>';
 
         const modal = new bootstrap.Modal(document.getElementById('userModal'));
@@ -718,7 +718,7 @@
     function toggleUserStatus(id) {
         const rowData = usersTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
         if (!rowData) return;
-        const currentStatus = (rowData.is_active === true || rowData.is_active === 't' || rowData.is_active === 1 || rowData.is_active === '1');
+        const currentStatus = (rowData.is_active == 1);
         const name = rowData.full_name;
         const actionText = currentStatus ? '<?= t('branch_confirmation_disable') ?>' : '<?= t('branch_confirmation_enable') ?>';
         let notes = '<?= t('account_confirmation') ?>';

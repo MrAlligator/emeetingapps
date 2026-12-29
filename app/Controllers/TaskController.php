@@ -284,7 +284,12 @@ class TaskController extends BaseController
             ]);
         }
 
-        $this->taskModel->delete($taskId);
+        if (!$this->taskModel->delete($taskId)) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'  => 'error',
+                'message' => t('failed_save', 'Gagal menyimpan data.'),
+            ]);
+        }
 
         return $this->response->setJSON([
             'status'  => 'success',

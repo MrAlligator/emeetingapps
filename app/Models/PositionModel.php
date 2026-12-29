@@ -63,7 +63,7 @@ class PositionModel extends Model
         $positions = $builder->findAll();
 
         foreach ($positions as &$p) {
-            $p['is_active']  = ($p['is_active'] === true || $p['is_active'] === 't' || $p['is_active'] === 'true' || $p['is_active'] == 1);
+            $p['is_active']  = (bool) $p['is_active'];
             $p['user_count'] = (int) ($p['user_count'] ?? 0);
             $p['level']      = (int) ($p['level'] ?? 0);
         }
@@ -81,7 +81,7 @@ class PositionModel extends Model
     public function savePosition(array $data, ?int $id = null): int|false
     {
         if (isset($data['is_active'])) {
-            $data['is_active'] = ($data['is_active'] === true || $data['is_active'] === 't' || $data['is_active'] === 'true' || $data['is_active'] == 1);
+            $data['is_active'] = (bool) $data['is_active'];
         }
 
         if (isset($data['level'])) {
@@ -118,7 +118,7 @@ class PositionModel extends Model
             return false;
         }
 
-        $currentStatus = ($pos['is_active'] === true || $pos['is_active'] === 't' || $pos['is_active'] === 'true' || $pos['is_active'] == 1);
+        $currentStatus = (bool) $pos['is_active'];
         $newStatus     = !$currentStatus;
 
         return (bool) $this->update($id, ['is_active' => $newStatus]);

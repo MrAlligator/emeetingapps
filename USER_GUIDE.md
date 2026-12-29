@@ -6,7 +6,7 @@ Dokumen ini menjelaskan alur kerja (*end-to-end*), pembagian hak akses (RBAC), s
 
 ## 1. Akun Demo & Pembagian Role
 
-Berdasarkan data awal pada [02_seed_demo.sql](database/migrations_sqlserver/02_seed_demo.sql), sistem memiliki **3 role pengguna terautentikasi** serta **1 mode layar publik (Kiosk)**:
+Berdasarkan data awal pada [02_seed_demo.sql](database/migrations_sqlserver/02_seed_demo.sql) dan akun demo pada [04_demo_users.sql](database/migrations_sqlserver/04_demo_users.sql) (jangan dijalankan di instalasi asli), sistem memiliki **3 role pengguna terautentikasi** serta **1 mode layar publik (Kiosk)**:
 
 | Role ID | Kode Role | Nama Peran | Akun Demo (`username` / `email`) | Password Demo | Fokus Tanggung Jawab |
 | :---: | :--- | :--- | :--- | :--- | :--- |
@@ -151,7 +151,7 @@ Admin HRGA mengelola operasional harian ruang rapat dan fasilitas tanpa menyentu
 
 ### D. Mode Kiosk Display Depan Pintu Ruangan (`/display`) *(Modul Enterprise)*
 Digunakan pada perangkat Tablet / Smart TV yang dipasang di depan pintu ruang rapat:
-1. Buka URL `http://<alamat-server>/display` di browser tablet tanpa perlu login.
+1. Buka URL `http://<alamat-server>/display` di browser tablet tanpa perlu login. Tanpa kunci, layar hanya menampilkan "Terpakai" beserta jamnya. Agar judul dan penyelenggara rapat tampil, isi `display.accessKey` di `.env`, lalu buka `/display?key=<kunci>`.
 2. Pilih ruangan yang sesuai dengan lokasi tablet (pilihan terakhir otomatis disimpan di perangkat tersebut dan diprioritaskan di urutan pertama).
 3. Layar masuk ke tampilan **Digital Door Signage** (`/display/room/{id}`):
    - Klik tombol **Layar Penuh (Fullscreen)** di pojok kanan atas.

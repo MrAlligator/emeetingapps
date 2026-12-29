@@ -168,7 +168,7 @@ class RolesModel extends Model
             ->get()
             ->getResultArray();
 
-        $toBoolInt = static fn($v): int => ($v === true || $v === 't' || $v === 'true' || $v == 1) ? 1 : 0;
+        $toBoolInt = static fn($v): int => (int) (bool) $v;
 
         $groups = [];
         foreach ($parents as $p) {

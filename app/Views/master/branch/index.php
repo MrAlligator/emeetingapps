@@ -228,7 +228,7 @@
                 {
                     data: 'is_active',
                     render: function(data) {
-                        const isActive = (data === 't' || data === true || data === 1 || data === '1');
+                        const isActive = (data == 1);
                         if (isActive) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1" style="font-size: 0.75rem;">
                                 <i class="ti ti-check me-1"></i><?= t('status_active') ?>
@@ -247,7 +247,7 @@
                     render: function(data, type, row) {
                         const canUpdate = <?= can_access_action('update', 'master/branch') ? 'true' : 'false' ?>;
                         const canDelete = <?= can_access_action('delete', 'master/branch') ? 'true' : 'false' ?>;
-                        const isActive = (row.is_active === 't' || row.is_active === true || row.is_active === 1 || row.is_active === '1');
+                        const isActive = (row.is_active == 1);
                         const toggleTitle = isActive ? '<?= t('branch_deac_title') ?>' : '<?= t('branch_actv_title') ?>';
                         const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -320,7 +320,7 @@
         const visibleItems = allFilteredBranches.slice(0, mobileBranchLimit);
         let html = '';
         visibleItems.forEach(b => {
-            const isActive = (b.is_active === 't' || b.is_active === true || b.is_active === 1 || b.is_active === '1');
+            const isActive = (b.is_active == 1);
             const toggleTitle = isActive ? '<?= t('branch_deac_title') ?>' : '<?= t('branch_actv_title') ?>';
             const toggleClass = isActive ? 'btn-outline-danger' : 'btn-outline-success';
             const toggleIcon = isActive ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -402,7 +402,7 @@
         document.getElementById('branchName').value = rowData.name || '';
         document.getElementById('branchCity').value = rowData.city || '';
         document.getElementById('branchAddress').value = rowData.address || '';
-        document.getElementById('branchActive').checked = (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        document.getElementById('branchActive').checked = (rowData.is_active == 1);
         document.getElementById('branchModalLabel').textContent = '<?= t('branch_edit_title') ?>';
 
         const modal = new bootstrap.Modal(document.getElementById('branchModal'));
@@ -471,7 +471,7 @@
 
     function toggleBranchStatus(id) {
         const rowData = branchesTable.rows().data().toArray().find(r => parseInt(r.id) === parseInt(id));
-        const isActive = rowData && (rowData.is_active === 't' || rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === '1');
+        const isActive = rowData && (rowData.is_active == 1);
         const actionText = isActive ? '<?= t('branch_confirmation_disable') ?>' : '<?= t('branch_confirmation_enable') ?>';
         let rawTitle = '<?= t('branch_confirmation') ?>';
         let useTitle = rawTitle.replace("_____", actionText);

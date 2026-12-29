@@ -315,7 +315,7 @@
         document.getElementById('roomCapacity').value = r.capacity || 4;
         document.getElementById('roomColor').value = r.color_code || '#2563eb';
         document.getElementById('roomDesc').value = r.description || '';
-        document.getElementById('roomActive').checked = (r.is_active === true || r.is_active == 1 || r.is_active === 't' || r.is_active === 'true');
+        document.getElementById('roomActive').checked = (r.is_active == 1);
 
         const container = document.getElementById('facilitiesContainer');
         container.innerHTML = '';
@@ -489,7 +489,7 @@
                 {
                     data: 'is_active',
                     render: function(isActive) {
-                        const active = (isActive === true || isActive == 1 || isActive === 't' || isActive === 'true');
+                        const active = (isActive == 1);
                         if (active) {
                             return `<span class="badge bg-success-subtle text-success border border-success-subtle"><?= t('status_active') ?></span>`;
                         } else {
@@ -504,7 +504,7 @@
                     render: function(data, type, row) {
                         const canUpdate = <?= can_access_action('update', 'master/room') ? 'true' : 'false' ?>;
                         const canDelete = <?= can_access_action('delete', 'master/room') ? 'true' : 'false' ?>;
-                        const active = (row.is_active === true || row.is_active == 1 || row.is_active === 't' || row.is_active === 'true');
+                        const active = (row.is_active == 1);
                         const toggleTitle = active ? "<?= t('branch_confirmation_disable', 'Nonaktifkan') ?>" : "<?= t('branch_confirmation_enable', 'Aktifkan') ?>";
                         const toggleClass = active ? 'btn-outline-danger' : 'btn-outline-success';
                         const toggleIcon = active ? 'ti-toggle-right' : 'ti-toggle-left';
@@ -585,7 +585,7 @@
         const visibleItems = allFilteredRooms.slice(0, mobileRoomLimit);
         let html = '';
         visibleItems.forEach(r => {
-            const active = (r.is_active === true || r.is_active == 1 || r.is_active === 't' || r.is_active === 'true');
+            const active = (r.is_active == 1);
             const color = r.color_code || '#2563eb';
             const toggleLabel = active ? "<?= t('branch_confirmation_disable') ?>" : "<?= t('branch_confirmation_enable') ?>";
             const toggleClass = active ? 'btn-outline-danger' : 'btn-outline-success';

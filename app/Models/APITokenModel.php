@@ -48,6 +48,9 @@ class APITokenModel extends Model
 
     public function insertToken(int $userId, string $hashedToken, ?string $deviceName, string $expiresAt)
     {
+        // Token kedaluwarsa tidak pernah dipakai lagi: dibersihkan saat pemiliknya login
+        $this->where('user_id', $userId)->where('expires_at <', date('Y-m-d H:i:s'))->delete();
+
         return $this->insert([
             'user_id'     => $userId,
             'token_hash'  => $hashedToken,

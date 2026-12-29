@@ -54,7 +54,7 @@ class BranchModel extends Model
         $branches = $builder->findAll();
 
         foreach ($branches as &$b) {
-            $b['is_active'] = ($b['is_active'] === true || $b['is_active'] === 't' || $b['is_active'] === 'true' || $b['is_active'] == 1);
+            $b['is_active'] = (bool) $b['is_active'];
             $b['room_count'] = (int) ($b['room_count'] ?? 0);
         }
 
@@ -84,7 +84,7 @@ class BranchModel extends Model
             return false;
         }
 
-        $currentStatus = ($branch['is_active'] === true || $branch['is_active'] === 't' || $branch['is_active'] === 'true' || $branch['is_active'] == 1);
+        $currentStatus = (bool) $branch['is_active'];
         $newStatus     = !$currentStatus;
 
         return (bool) $this->update($id, ['is_active' => $newStatus]);

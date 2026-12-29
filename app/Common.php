@@ -96,10 +96,8 @@ if (! function_exists('current_user')) {
      * Dilengkapi auto-healing: jika session user belum lengkap (misal login sebelum migrasi),
      * akan otomatis mengambil 1 kali dari UserModel dan menyimpannya ke session.
      *
-     * @param string|null $key Nama field yang ingin diambil (misal 'id', 'role', 'full_name', 'department_name'). Jika null, mengembalikan array lengkap.
-     * @return mixed
      */
-    function current_user(?string $key = null)
+    function current_user(): ?array
     {
         $session = session();
         $userId = (int) ($session->get('user_id') ?? $session->get('id') ?? 0);
@@ -115,31 +113,7 @@ if (! function_exists('current_user')) {
             $userDetail = refresh_user_session($userId);
         }
 
-        if ($key === null) {
-            return $userDetail;
-        }
-
-        if (isset($userDetail[$key])) {
-            return $userDetail[$key];
-        }
-
-        // Dukungan alias key untuk kompatibilitas kode lama
-        $aliases = [
-            'user_id' => 'id',
-            'nik'     => 'employee_id',
-            'deptid'  => 'department_id',
-            'dept'    => 'department_name',
-            'posid'   => 'position_id',
-            'pos'     => 'position_name',
-            'branchid' => 'branch_id',
-            'branch'  => 'branch_name',
-        ];
-
-        if (isset($aliases[$key]) && isset($userDetail[$aliases[$key]])) {
-            return $userDetail[$aliases[$key]];
-        }
-
-        return null;
+        return $userDetail;
     }
 }
 
@@ -168,7 +142,6 @@ if (! function_exists('refresh_user_session')) {
                 'id'              => $freshData['id'],
                 'user_id'         => $freshData['id'],
                 'employee_id'     => $freshData['employee_id'],
-                'nik'             => $freshData['employee_id'],
                 'full_name'       => $freshData['full_name'],
                 'email'           => $freshData['email'],
                 'username'        => $freshData['username'],
@@ -178,16 +151,10 @@ if (! function_exists('refresh_user_session')) {
                 'avatar'          => $freshData['avatar'],
                 'department_id'   => $freshData['department_id'],
                 'department_name' => $freshData['department_name'],
-                'deptid'          => $freshData['department_id'],
-                'dept'            => $freshData['department_name'],
                 'position_id'     => $freshData['position_id'],
                 'position_name'   => $freshData['position_name'],
-                'posid'           => $freshData['position_id'],
-                'pos'             => $freshData['position_name'],
                 'branch_id'       => $freshData['branch_id'],
                 'branch_name'     => $freshData['branch_name'],
-                'branchid'        => $freshData['branch_id'],
-                'branch'          => $freshData['branch_name'],
                 'branch_city'     => $freshData['branch_city'] ?? null,
                 'created_at'      => $freshData['created_at'] ?? null,
                 'user_detail'     => $freshData,
@@ -268,7 +235,7 @@ if (! function_exists('can_access_action')) {
         }
 
         $val = $row[$action];
-        return ($val === true || $val === 't' || $val === 'true' || $val == 1);
+        return (bool) $val;
     }
 }
 

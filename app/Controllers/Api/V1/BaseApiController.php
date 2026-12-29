@@ -28,6 +28,20 @@ class BaseApiController extends BaseController
     }
 
     /**
+     * Hak akses menu yang sama dengan web: cukup salah satu menu yang mengizinkan
+     */
+    protected function can(string $action, string ...$menus): bool
+    {
+        foreach ($menus as $menu) {
+            if (can_access_action($action, $menu, $this->user()['role'] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Mengambil payload JSON request atau fallback ke POST data
      *
      * @return array

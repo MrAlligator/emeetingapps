@@ -93,7 +93,7 @@ class PositionController extends BaseController
                 ]);
             }
             if (!can_access_action('delete', 'master/position')) {
-                $isActive = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+                $isActive = (bool) $existing['is_active'];
             }
             if (!$isActive) {
                 if ($err = $this->activeUsageError((int) $id)) {
@@ -144,7 +144,7 @@ class PositionController extends BaseController
         }
 
         $pos = $this->positionModel->find((int) $id);
-        $isCurrentlyActive = $pos && ($pos['is_active'] === true || $pos['is_active'] === 't' || $pos['is_active'] === 'true' || $pos['is_active'] == 1);
+        $isCurrentlyActive = $pos && (bool) $pos['is_active'];
         if ($isCurrentlyActive && ($err = $this->activeUsageError((int) $id))) {
             return $this->response->setStatusCode(409)->setJSON([
                 'status'  => 'error',

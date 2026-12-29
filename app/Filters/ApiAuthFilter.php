@@ -53,7 +53,7 @@ class ApiAuthFilter implements FilterInterface
         $userModel = model(\App\Models\UserModel::class);
         $user = $userModel->getUserDetailById((int) $tokenRecord->user_id);
 
-        $isActive = ($user && ($user['is_active'] === true || $user['is_active'] === 't' || $user['is_active'] === 'true' || $user['is_active'] == 1));
+        $isActive = ($user && (bool) $user['is_active']);
         if (!$user || !$isActive) {
             return service('response')
                 ->setStatusCode(401)

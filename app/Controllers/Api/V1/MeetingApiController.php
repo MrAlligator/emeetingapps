@@ -41,6 +41,11 @@ class MeetingApiController extends BaseApiController
         return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'book');
     }
 
+    public function checkIn(): ResponseInterface
+    {
+        return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'checkIn');
+    }
+
     public function finishEarly(): ResponseInterface
     {
         return $this->delegateEnterprise(\App\Enterprise\Api\V1\MeetingHandler::class, 'finishEarly');

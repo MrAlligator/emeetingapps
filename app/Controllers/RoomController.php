@@ -92,7 +92,7 @@ class RoomController extends BaseController
         if (!empty($id) && !can_access_action('delete', 'master/room')) {
             $existing = $this->roomModel->find((int) $id);
             if ($existing) {
-                $is_active = ($existing['is_active'] === true || $existing['is_active'] === 't' || $existing['is_active'] === 'true' || $existing['is_active'] == 1);
+                $is_active = (bool) $existing['is_active'];
             }
         }
 

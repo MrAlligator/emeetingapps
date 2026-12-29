@@ -90,7 +90,7 @@ class UserModel extends Model
 
         $row = $builder->first();
         if ($row && isset($row['is_active'])) {
-            $row['is_active'] = ($row['is_active'] === true || $row['is_active'] === 't' || $row['is_active'] === 'true' || $row['is_active'] == 1);
+            $row['is_active'] = (bool) $row['is_active'];
         }
 
         return $row;
@@ -116,40 +116,10 @@ class UserModel extends Model
             ->first();
 
         if ($user && isset($user['is_active'])) {
-            $user['is_active'] = ($user['is_active'] === true || $user['is_active'] === 't' || $user['is_active'] === 'true' || $user['is_active'] == 1);
+            $user['is_active'] = (bool) $user['is_active'];
         }
 
         return $user;
-    }
-
-    /**
-     * Ambil daftar karyawan aktif untuk pilihan peserta rapat/tugas
-     */
-    public function getActiveUsers(?int $excludeId = null): array
-    {
-        $builder = $this->select('
-                users.id, users.username, users.email, users.full_name, users.employee_id,
-                users.phone, users.avatar, users.role, users.department,
-                users.department_id, dp.name AS department_name,
-                users.position_id, ps.name AS position_name,
-                users.branch_id, br.name AS branch_name
-            ')
-            ->join('departments dp', 'dp.id = users.department_id', 'left')
-            ->join('positions ps', 'ps.id = users.position_id', 'left')
-            ->join('branches br', 'br.id = users.branch_id', 'left')
-            ->where('users.is_active', true)
-            ->orderBy('users.full_name', 'ASC');
-
-        if ($excludeId !== null && $excludeId > 0) {
-            $builder->where('users.id !=', $excludeId);
-        }
-
-        $rows = $builder->findAll();
-        foreach ($rows as &$r) {
-            $r['is_active'] = true;
-        }
-
-        return $rows;
     }
 
     /**
@@ -194,7 +164,7 @@ class UserModel extends Model
         $rows = $builder->findAll();
         foreach ($rows as &$r) {
             if (isset($r['is_active'])) {
-                $r['is_active'] = ($r['is_active'] === true || $r['is_active'] === 't' || $r['is_active'] === 'true' || $r['is_active'] == 1);
+                $r['is_active'] = (bool) $r['is_active'];
             }
         }
 
@@ -337,9 +307,7 @@ class UserModel extends Model
             return false;
         }
 
-        $currentStatus = $user['is_active'];
-        $isActive = ($currentStatus === true || $currentStatus === 't' || $currentStatus === 1 || $currentStatus === '1');
-        $newStatus = $isActive ? false : true;
+        $newStatus = !$user['is_active'];
 
         $ok = (bool) $this->update($id, ['is_active' => $newStatus]);
         if ($ok && !$newStatus) {

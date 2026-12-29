@@ -52,7 +52,7 @@ class NotificationController extends BaseController
     {
         $userId = (int) session('user_id');
         if (!$userId) {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Unauthorized'], 401);
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
         $count = $this->notificationService->getUnreadCount($userId);
@@ -70,7 +70,7 @@ class NotificationController extends BaseController
     {
         $userId = (int) session('user_id');
         if (!$userId) {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Unauthorized'], 401);
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
         $items       = $this->notificationService->getLatest($userId, 5);
@@ -90,7 +90,7 @@ class NotificationController extends BaseController
     {
         $userId = (int) session('user_id');
         if (!$userId) {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Unauthorized'], 401);
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
         $success = $this->notificationService->markAsRead($id, $userId);
@@ -109,7 +109,7 @@ class NotificationController extends BaseController
     {
         $userId = (int) session('user_id');
         if (!$userId) {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Unauthorized'], 401);
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
         $this->notificationService->markAllAsRead($userId);
@@ -127,7 +127,7 @@ class NotificationController extends BaseController
     {
         $userId = (int) session('user_id');
         if (!$userId) {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Unauthorized'], 401);
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
         $success = $this->notificationService->deleteNotification($id, $userId);

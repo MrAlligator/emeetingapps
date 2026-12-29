@@ -148,7 +148,7 @@ class UserController extends BaseController
 
         // Jika tidak punya hak 'delete' (nonaktifkan), pertahankan status aktif lama saat edit
         if ($targetUser && !can_access_action('delete', 'master/user')) {
-            $isActive = ($targetUser['is_active'] === true || $targetUser['is_active'] === 't' || $targetUser['is_active'] === 'true' || $targetUser['is_active'] == 1);
+            $isActive = (bool) $targetUser['is_active'];
         }
 
         // Prevent self-lockout or changing own role

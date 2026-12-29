@@ -34,7 +34,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 - **Backend:** PHP 8.2+, CodeIgniter 4.7
 - **Database:** Microsoft SQL Server 2019 / 2022 / 2025 (`sqlsrv` / `pdo_sqlsrv`, T-SQL)
 - **Web Server Support:** Apache (`.htaccess`) and Windows IIS (`web.config`)
-- **Frontend:** Bootstrap 5, FullCalendar 6, DataTables, SweetAlert2, Tabler Icons
+- **Frontend:** Bootstrap 5.3.3, jQuery 3.7.1, DataTables 1.13.7, FullCalendar 6.1.11, SweetAlert2 11.14.5, Tabler Icons 3.35.0, Poppins. All served from `public/assets/`, so pages load without internet access; update these files by hand for security releases.
 - **Testing:** PHPUnit 10.5
 
 ## Running Locally
@@ -54,12 +54,22 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
    ```
 
 2. **Initialize the SQL Server database**
-   Execute the three SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
+   Execute the SQL scripts inside `database/migrations_sqlserver/` in order (via SSMS or `sqlcmd`):
    - `01_schema_sqlserver.sql`: creates the `emeeting_db` database and all 16 tables.
-   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 864 EN/ID translations, sample branch/room data, and demo accounts.
+   - `02_seed_demo.sql`: seeds default roles, dynamic menus (`/master/access` and master data), RBAC matrix entries, 864 EN/ID translations, and sample branch/room data.
    - `03_indexes.sql`: adds lookup indexes (safe to re-run on an existing database).
+   - `04_demo_users.sql`: creates the demo accounts below. **Demo only:** their passwords are public, so skip it on a real installation.
 
-   **Upgrading an existing database:** re-run `01_schema_sqlserver.sql` before deploying new code; it adds missing columns (such as `bookings.checked_in_at`) without touching existing data.
+   **Upgrading an existing database:** re-run `01_schema_sqlserver.sql` before deploying new code; it adds missing columns (such as `bookings.checked_in_at`) without touching existing data. Then re-run `03_indexes.sql` for new indexes. If the database was seeded by an older version, disable the demo accounts or change their passwords.
+
+   **First account on a real installation:** hash your own password, then insert one Superadmin (role `1`). Create everyone else from the User menu.
+   ```bash
+   php -r "echo password_hash('your-strong-password', PASSWORD_BCRYPT);"
+   ```
+   ```sql
+   INSERT INTO dbo.users (username, email, password_hash, full_name, role, is_active, branch_id)
+   VALUES (N'yourname', N'you@company.com', N'<paste the hash>', N'Your Name', 1, 1, 1);
+   ```
 
 3. **Configure environment variables**
    ```bash
@@ -78,7 +88,7 @@ E-Meeting centralizes room scheduling, post-meeting minutes, task ownership, and
 
 ### Demo Accounts
 
-Seeded by `02_seed_demo.sql` (custom roles can also be added at `/master/access`):
+Created by `04_demo_users.sql` (custom roles can also be added at `/master/access`):
 
 | Role | Username | Email | Password | Default Scope |
 | :--- | :--- | :--- | :--- | :--- |
